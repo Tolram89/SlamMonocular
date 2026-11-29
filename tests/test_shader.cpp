@@ -51,11 +51,60 @@ TEST_F(ShaderTest, TestValidLinkingAndCompilation)
 }
 TEST_F(ShaderTest, TestErrorLinking)
 {
+    std::string invalidVertexShader =
+        R"(
+            #version 330 core
+            layout (location = 0) in vec3 entry;
+            uniform mat4 uModel; 
+            out vec3 vColor;
+            void main() { 
+                gl_Position = uModel * vec4(entry, 1.0);
+                vColor = vec3(1,1,1);
+            }
+        )";
 
+    std::string invalidFragmentShader =
+        R"(
+            #version 330 core
+            out vec4 FragColor;
+            uniform vec3 uColor; 
+            in vec4 vColor;
+
+            void main() { 
+                FragColor = vec4(uColor, 1.0) + vColor; 
+            }   
+        )";
+
+    EXPECT_THROW(Shader shader(invalidVertexShader, invalidFragmentShader), std::runtime_error);
+    EXPECT_THROW(Shader shader(invalidVertexShader, invalidFragmentShader), std::runtime_error);
+    EXPECT_THROW(Shader shader(invalidVertexShader, invalidFragmentShader), std::runtime_error);
 }
+
 TEST_F(ShaderTest, TestErrorCompilation)
 {
+    std::string invalidVertexShader =
+        R"(
+            #version 330 core
+            layout (location = 0) in vec3 entry;
+            uniform mat4 uModel; 
+            void main() { 
+                gl_Position = uModel * vec3(entry, 1.0);
+            }
+        )";
 
+    std::string invalidFragmentShader =
+        R"(
+            #version 330 core
+            out vec4 FragColor;
+            uniform vec3 uColor; 
+            void main() { 
+                FragColor = vec3(uColor, 1.0); 
+            }   
+        )";
+
+    EXPECT_THROW(Shader shader(invalidVertexShader, invalidFragmentShader), std::runtime_error);
+    EXPECT_THROW(Shader shader(invalidVertexShader, invalidFragmentShader), std::runtime_error);
+    EXPECT_THROW(Shader shader(invalidVertexShader, invalidFragmentShader), std::runtime_error);
 }
 
 TEST_F(ShaderTest, TestActivation)
