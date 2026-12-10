@@ -106,7 +106,7 @@ Shader::ShaderStage::ShaderStage(GLenum type, const std::string& source)
 		if (type == GL_VERTEX_SHADER)
 			type_string = "VERTEX";
 		else if (type == GL_FRAGMENT_SHADER)
-			type_string == "FRAGMENT";
+			type_string = "FRAGMENT";
 		GLsizei log_length = 0;
 		GLchar message[1024];
 		glGetShaderInfoLog(shaderId, 1024, &log_length, message);

@@ -29,6 +29,7 @@ target_link_libraries(freeCamera_tests PRIVATE slam_core ${OpenCV_LIBS} GTest::g
 gtest_discover_tests(freeCamera_tests)
 
 #test pour Shader
-add_executable(shader_tests test_shader.cpp)
+add_executable(shader_tests test_shader.cpp )
 target_link_libraries(shader_tests PRIVATE slam_core ${OpenCV_LIBS} GTest::gtest_main)
 gtest_discover_tests(shader_tests)
+target_compile_definitions(shader_tests PRIVATE TEST_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/")
