@@ -3,6 +3,11 @@
 #include <memory>
 #include <array>
 
+void MapWindow::framebuffer_size_callback(GLFWwindow* window, int width, int height)
+{
+	glViewport(0, 0, width, height);
+}
+
 MapWindow::MapWindow(const std::string& title)
 	:title(title), camera(FreeCamera(2.0f, 30.0f))
 {
@@ -10,7 +15,7 @@ MapWindow::MapWindow(const std::string& title)
 	
 	if (success == GL_FALSE)
 	{
-		throw std::runtime_error("error init MapWindow" );
+		throw std::runtime_error("ERROR::INIT::MapWindow" );
 	}
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
@@ -19,9 +24,11 @@ MapWindow::MapWindow(const std::string& title)
 	window = glfwCreateWindow(500, 500, title.c_str(), nullptr, nullptr);
 	if (!window) {
 		glfwTerminate();
-		throw std::runtime_error("error create window of MapWindow");
+		throw std::runtime_error("Failed to create GLFW mapWindow");
 	}
 	glfwMakeContextCurrent(window);
+	glfwSetFramebufferSizeCallback(window, framebuffer_size_callback);
+
 	if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
 		glfwDestroyWindow(window);
 		glfwTerminate();
@@ -29,29 +36,16 @@ MapWindow::MapWindow(const std::string& title)
 	}
 
 	glEnable(GL_DEPTH_TEST);
-	const char* vertexSource = R"(
-		#version 330 core
-		layout (location = 0) in vec3 aPos;
+	glfwSetInputMode(window, GLFW_CURSOR, GLFW_CURSOR_DISABLED);
+	std::string vertexSource = "vertexShader.glsl";
+	std::string fragmentSource = "fragmentShader.glsl";
 
-		uniform mat4 uModel;
-		uniform mat4 uView;
-		uniform mat4 uProjection;
+	/////////
+	// 
+	//reprendre ici
+	//
+	/////////
 
-		void main() {
-			gl_Position = uProjection * uView * uModel * vec4(aPos, 1.0);
-		}
-	)";
-
-	const char* fragmentSource = R"(
-		#version 330 core
-		out vec4 FragColor;
-
-		uniform vec3 uColor;
-
-		void main() {
-			FragColor = vec4(uColor, 1.0);
-		}
-	)";
 	try
 	{
 		shader = std::make_unique<Shader>(vertexSource, fragmentSource);

@@ -15,6 +15,9 @@ private:
 	std::unique_ptr<Shader> shader;
 	FreeCamera camera;
 
+	static void framebuffer_size_callback(GLFWwindow* window, int width, int height);
+
+
 public:
 	MapWindow(const std::string& title);
 	MapWindow(const MapWindow&) = delete;
