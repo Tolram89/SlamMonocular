@@ -11,22 +11,28 @@ class MapWindow {
 private:
 	std::string title;
 	GLFWwindow* window = nullptr; 
+	int screenWidth = 500, screenHeight = 500;
 	GLuint mapVAO = 0, mapVBO = 0, cursorVAO = 0, cursorVBO = 0; 
 	std::unique_ptr<Shader> shader;
 	FreeCamera camera;
+
+	float deltaTime = 0;
+	float lastFrame = 0;
 
 	static void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 
 
 public:
-	MapWindow(const std::string& title);
+	MapWindow(const std::string& title, int screen_width, int screen_height);
 	MapWindow(const MapWindow&) = delete;
 	~MapWindow();
 
 
 
-	void render(const std::vector<cv::Point3f>& map3D, const cv::Mat& cameraPose);
+	void render(const std::vector<cv::Point3f>& map3D, const glm::vec3& cameraPose);
 	void close();
+	void processInput();
+	GLFWwindow* getWindow() const;
 
 	MapWindow& operator=(const MapWindow&) = delete;
 };
