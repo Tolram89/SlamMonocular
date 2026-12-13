@@ -55,7 +55,7 @@ int main() {
 
         while (!glfwWindowShouldClose(mapWindow.getWindow()))
         {
-            mapWindow.render(pts, glm::vec3(0.0f, 0.0f, 0.0f));
+            mapWindow.render(pts, glm::vec3(1.0f, 1.0f, -1.0f));
         }
     }
     catch (const std::exception& e)
