@@ -52,10 +52,23 @@ int main() {
             pts.emplace_back(0.0f, i * 0.1f, 2.0f); // Branche Y+ (vers le bas)
             pts.emplace_back(0.0f, 0.0f, 2.0f + i * 0.1f); // Branche Z+ (vers le fond)
         }
+        constexpr float yaw = glm::radians(-35.0f);   // rotation autour de Y (OpenCV)
+        constexpr float pitch = glm::radians(-30.0f);  // rotation autour de X (OpenCV)
 
+        // R = Ry(yaw) * Rx(pitch)
+        const float cy = std::cos(yaw), sy = std::sin(yaw);
+        const float cx = std::cos(pitch), sx = std::sin(pitch);
+
+        // 3e colonne de R = direction de l'axe Z local (avant du frustum)
+        cv::Matx44f poseCV(
+            cy, sy * sx, sy * cx, 1.3f,
+            0.0f, cx, -sx, -1.0f,
+            -sy, cy * sx, cy * cx, 1.5f,
+            0.0f, 0.0f, 0.0f, 1.0f
+        );
         while (!glfwWindowShouldClose(mapWindow.getWindow()))
         {
-            mapWindow.render(pts, glm::vec3(1.0f, 1.0f, -1.0f));
+            mapWindow.render(pts, poseCV);
         }
     }
     catch (const std::exception& e)
