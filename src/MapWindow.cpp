@@ -122,7 +122,7 @@ void MapWindow::render(const std::vector<cv::Point3f>& map3D, const glm::vec3& c
 	shader->setMat4("projection", projection);
 	shader->setMat4("view", view);
 	glm::mat4 model = glm::scale(glm::mat4(1), glm::vec3(1, -1, -1));;
-	model = glm::translate(model, cameraPose);
+	model = glm::translate(model, glm::vec3(cameraPose.x, -cameraPose.y, -cameraPose.z));
 	shader->setMat4("model", model);
 	shader->setInt("mode", 0);
 	glBindVertexArray(cursorVAO);
