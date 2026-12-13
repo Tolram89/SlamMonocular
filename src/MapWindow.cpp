@@ -111,7 +111,7 @@ void MapWindow::render(const std::vector<cv::Point3f>& map3D, const glm::vec3& c
 	lastFrame = currentFrame;
 
 	processInput();
-	glClearColor(1.0f, 1.0f, 1.0f, 1.0f);
+	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	shader->use();
 
