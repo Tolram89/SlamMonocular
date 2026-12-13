@@ -13,7 +13,7 @@ void main()
             color_final = color;
             break;
         case 1:
-            color_final = vec3(1,167/255,233/255);
+            color_final = vec3(1.0,167.0/255.0,233.0/255.0);
             break;
     };
     FragColor = vec4(color_final, 1.0);
