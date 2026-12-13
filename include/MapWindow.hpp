@@ -19,6 +19,8 @@ private:
 	float deltaTime = 0;
 	float lastFrame = 0;
 
+	int map3dSize = 0;
+
 	static void framebuffer_size_callback(GLFWwindow* window, int width, int height);
 
 

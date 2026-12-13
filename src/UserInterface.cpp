@@ -1,7 +1,7 @@
 #include "../include/UserInterface.hpp"
 
 UserInterface::UserInterface()
-	:videoWindow(VideoWindow("videoWindow")), mapWindow(MapWindow("mapWindow"))
+	:videoWindow(VideoWindow("videoWindow")), mapWindow(MapWindow("mapWindow", 600,600))
 { 
 	//todo
 }

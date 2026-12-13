@@ -1,7 +1,6 @@
 #include "../include/FreeCamera.hpp"
 #include <cmath>
 #include <stdexcept>
-
 float FreeCamera::normalizeAngle(float angle)
 {
     angle = std::fmod(angle, 360.0f);
@@ -11,47 +10,55 @@ float FreeCamera::normalizeAngle(float angle)
     return angle;
 }
 
-glm::vec3 FreeCamera::getHorizontalForward() const
+void FreeCamera::updateCameraVectors()
 {
-    float yaw_rad = glm::radians(yaw);
-    return glm::vec3(-glm::sin(yaw_rad), 0, glm::cos(yaw_rad));
+    glm::vec3 front;
+    front.x = cos(glm::radians(yaw)) * cos(glm::radians(pitch));
+    front.y = sin(glm::radians(pitch));
+    front.z = sin(glm::radians(yaw)) * cos(glm::radians(pitch));
+    Front = glm::normalize(front);
+    Right = glm::normalize(glm::cross(Front, WorldUp));  
+    Up = glm::normalize(glm::cross(Right, Front));
 }
 
+glm::vec3 FreeCamera::getHorizontalForward() const
+{
+    return glm::vec3(glm::cos(glm::radians(yaw)), 0, glm::sin(glm::radians(yaw)));
+}
+
+
 FreeCamera::FreeCamera(float height, float pitch)
-	:height(height), pitch(pitch), yaw(0.0f), position(glm::vec3(0,-height,0))
+	: pitch(pitch), yaw(-90.0f), position(glm::vec3(0,height,0)), Front(glm::vec3(0.0f, 0.0f, -1.0f)), 
+    MovementSpeed(2.5f), WorldUp(glm::vec3(0,1,0))
 {
     if (height <= 0.0) {
         throw std::invalid_argument("Height cannot be negative or null");
     }
+    updateCameraVectors();
 }
 
 void FreeCamera::rotate(float deltaYaw)
 {
-    yaw += deltaYaw;
+    float velocity = 10*MovementSpeed * deltaYaw;
+    yaw += velocity;
     yaw = normalizeAngle(yaw);
+    updateCameraVectors();
 }
 
 void FreeCamera::moveForward(float delta)
 {
-    glm::vec3 fxz = getHorizontalForward();
-    position += delta * fxz;
+    float velocity = MovementSpeed * delta;
+    position += getHorizontalForward() * velocity;
 }
 
 void FreeCamera::moveRight(float delta)
 {
-    glm::vec3 fxz = getHorizontalForward();
-    glm::vec3 u_monde(0, -1, 0);
-    glm::vec3 rxy = glm::normalize(glm::cross(fxz, u_monde));
-    position += delta * rxy;
+    float velocity = MovementSpeed * delta;
+    position += Right * velocity;
 
 }
 
 glm::mat4 FreeCamera::getViewMatrix() const
 {
-    float yaw_rad = glm::radians(yaw);
-    float pitch_rad = glm::radians(pitch);
-
-    glm::vec3 d_regard(-glm::cos(pitch_rad) * glm::sin(yaw_rad), glm::sin(pitch_rad), glm::cos(pitch_rad) * glm::cos(yaw_rad));
-
-    return glm::lookAt(position, position + d_regard, glm::vec3(0,-1,0));
+    return glm::lookAt(position, position + Front, Up);
 }
