@@ -19,10 +19,6 @@ UserAction ControlPanel::pollAction()
 		case 99: //c
 			return UserAction::CALIBRATE;
 		case 27: //escape
-			[[fallthrough]];
-		case 81: //Q
-			[[fallthrough]];
-		case 113: //q
 			return UserAction::QUIT;
 		default:
 			break;
