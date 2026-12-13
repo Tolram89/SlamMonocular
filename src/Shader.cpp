@@ -5,6 +5,8 @@
 #include <fstream>
 
 
+
+
 Shader::Shader(const std::string& vertexSource, const std::string& fragmentSource)
 {
 	// 1. retrieve the vertex/fragment source code from filePath
@@ -18,6 +20,7 @@ Shader::Shader(const std::string& vertexSource, const std::string& fragmentSourc
 	try
 	{
 		// open files
+		
 		vShaderFile.open(vertexSource);
 		fShaderFile.open(fragmentSource);
 		std::stringstream vShaderStream, fShaderStream;
@@ -91,6 +94,15 @@ void Shader::setVec3(const std::string & name, const glm::vec3& value) const
 		throw std::runtime_error("Fail to get location (inexistant or optimized)");
 	glUniform3fv(location, 1, glm::value_ptr(value));
 }
+
+void Shader::setInt(const std::string& name, const int& value) const
+{
+	int location = glGetUniformLocation(programId, name.c_str());
+	if (location == -1)
+		throw std::runtime_error("Fail to get location (inexistant or optimized)");
+	glUniform1i(location, value);
+}
+
 
 Shader::ShaderStage::ShaderStage(GLenum type, const std::string& source)
 {

@@ -94,5 +94,16 @@ public:
 	 */
 	void setVec3(const std::string& name, const glm::vec3& value) const;
 
+	/**
+	 * @brief Sets a int uniform of the program.
+	 *
+	 * The program must be currently bound (see use()), since glUniform* targets the active program.
+	 *
+	 * @param name Name of the uniform in the GLSL source.
+	 * @param value int to upload.
+	 * @throws std::runtime_error If the uniform does not exist or has been optimized out by the GLSL compiler.
+	 */
+	void setInt(const std::string& name, const int& value) const;
+
 	Shader& operator=(const Shader&) = delete;
 };
