@@ -8,6 +8,37 @@ void MapWindow::framebuffer_size_callback(GLFWwindow* window, int width, int hei
 	glViewport(0, 0, width, height);
 }
 
+glm::mat4 MapWindow::cvCamPoseToOpenGL(const cv::Matx44f& m)
+{
+	glm::mat4 out(1.0f);
+
+	// GLM indexe par [colonne][ligne], OpenCV par (ligne, colonne)
+	// Changement d'axes diag(1, -1, -1) : signes inversés sur les lignes/colonnes 1 (Y) et 2 (Z)
+	out[0][0] = m(0, 0);
+	out[0][1] = -m(1, 0);
+	out[0][2] = -m(2, 0);
+
+	out[1][0] = m(0, 1);
+	out[1][1] = -m(1, 1);
+	out[1][2] = -m(2, 1);
+
+	out[2][0] = m(0, 2);
+	out[2][1] = -m(1, 2);
+	out[2][2] = -m(2, 2);
+
+	// Translation (colonne 3 en GLM)
+	out[3][0] = m(0, 3);
+	out[3][1] = -m(1, 3);
+	out[3][2] = -m(2, 3);
+
+	out[0][3] = 0.0f;
+	out[1][3] = 0.0f;
+	out[2][3] = 0.0f;
+	out[3][3] = 1.0f;
+
+	return out;
+}
+
 MapWindow::MapWindow(const std::string& title, int screen_width, int screen_height )
 	:title(title), camera(FreeCamera(5.0f, -30.0f)), screenWidth(screen_width), screenHeight(screen_height)
 {
@@ -103,7 +134,7 @@ MapWindow::~MapWindow()
 	close();
 }
 
-void MapWindow::render(const std::vector<cv::Point3f>& map3D, const glm::vec3& cameraPose)
+void MapWindow::render(const std::vector<cv::Point3f>& map3D, const cv::Matx44f& cameraPose)
 {
 	
 	float currentFrame = glfwGetTime();
@@ -121,8 +152,7 @@ void MapWindow::render(const std::vector<cv::Point3f>& map3D, const glm::vec3& c
 	glm::mat4 view = camera.getViewMatrix();
 	shader->setMat4("projection", projection);
 	shader->setMat4("view", view);
-	glm::mat4 model = glm::scale(glm::mat4(1), glm::vec3(1, -1, -1));;
-	model = glm::translate(model, glm::vec3(cameraPose.x, -cameraPose.y, -cameraPose.z));
+	glm::mat4 model = cvCamPoseToOpenGL(cameraPose);
 	shader->setMat4("model", model);
 	shader->setInt("mode", 0);
 	glBindVertexArray(cursorVAO);
@@ -143,6 +173,7 @@ void MapWindow::render(const std::vector<cv::Point3f>& map3D, const glm::vec3& c
 	shader->setInt("mode", 1);
 
 	glBindVertexArray(mapVAO);
+	glPointSize(2.0f);
 	glDrawArrays(GL_POINTS, 0,static_cast<GLsizei>( map3D.size()));
 
 	glfwSwapBuffers(window);
