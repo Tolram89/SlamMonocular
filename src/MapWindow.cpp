@@ -177,7 +177,6 @@ void MapWindow::render(const std::vector<cv::Point3f>& map3D, const cv::Matx44f&
 	glDrawArrays(GL_POINTS, 0,static_cast<GLsizei>( map3D.size()));
 
 	glfwSwapBuffers(window);
-	//glfwPollEvents();
 }
 
 void MapWindow::close()
@@ -235,4 +234,9 @@ void MapWindow::processInput()
 GLFWwindow* MapWindow::getWindow() const
 {
 	return window;
+}
+
+void MapWindow::pollEvents()
+{
+	glfwPollEvents();
 }
