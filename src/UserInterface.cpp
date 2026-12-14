@@ -17,6 +17,8 @@ void UserInterface::showMap(const std::vector<cv::Point3f>& map3D, const cv::Mat
 
 UserAction UserInterface::pollAction()
 {
+	if (glfwWindowShouldClose(mapWindow.getWindow()))
+		return UserAction::QUIT;
 	UserAction action = controlPanel.pollAction();
 	return action;
 }

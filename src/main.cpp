@@ -70,13 +70,19 @@ int main() {
         cv::Mat frame;
         VideoStream videoStream(0);
         Camera camera;
-        while (true)
+        bool is_opened = true;
+        while (is_opened)
         {
             videoStream.read(frame);
             FrameData frameData(1, frame, std::make_shared<Camera>(camera));
-            userInterface.showFrame(frameData);
             userInterface.showMap(pts, poseCV);
+            userInterface.showFrame(frameData);
+            
+
+            if (userInterface.pollAction() == UserAction::QUIT)
+                is_opened = false;
         }
+        userInterface.close();
     }
     catch (const std::exception& e)
     {
