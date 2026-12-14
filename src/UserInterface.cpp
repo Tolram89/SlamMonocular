@@ -1,28 +1,28 @@
 #include "../include/UserInterface.hpp"
 
 UserInterface::UserInterface()
-	:videoWindow(VideoWindow("videoWindow")), mapWindow(MapWindow("mapWindow", 600,600))
-{ 
-	//todo
-}
+	:videoWindow(VideoWindow("videoWindow")), mapWindow(MapWindow("mapWindow", 600,600)),
+	controlPanel(ControlPanel())
+{}
 
 void UserInterface::showFrame(const FrameData& frame) const
 {
-	//todo
+	videoWindow.show(frame);
 }
 
-void UserInterface::showMap(const std::vector<cv::Point3f> map3D) const
+void UserInterface::showMap(const std::vector<cv::Point3f>& map3D, const cv::Matx44f& cameraPose)
 {
-	//todo
+	mapWindow.render(map3D, cameraPose);
 }
 
-const UserAction& UserInterface::pollAction()
+UserAction UserInterface::pollAction()
 {
-	// TODO: insérer une instruction return ici
-	return UserAction::NONE;
+	UserAction action = controlPanel.pollAction();
+	return action;
 }
 
 void UserInterface::close()
 {
-	//todo
+	mapWindow.close();
+	videoWindow.close();
 }
