@@ -94,5 +94,11 @@ public:
 	 */
 	GLFWwindow* getWindow() const;
 
+
+	/**
+	 * @brief call glfwPollEvents from glfw.
+	 */
+	void pollEvents();
+
 	MapWindow& operator=(const MapWindow&) = delete;
 };
