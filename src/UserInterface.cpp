@@ -1,28 +1,42 @@
 #include "../include/UserInterface.hpp"
 
 UserInterface::UserInterface()
-	:videoWindow(VideoWindow("videoWindow")), mapWindow(MapWindow("mapWindow", 600,600))
-{ 
-	//todo
-}
+	:videoWindow(VideoWindow("videoWindow")), mapWindow(MapWindow("mapWindow", 600,600)),
+	controlPanel(ControlPanel())
+{}
 
 void UserInterface::showFrame(const FrameData& frame) const
 {
-	//todo
+	videoWindow.show(frame);
 }
 
-void UserInterface::showMap(const std::vector<cv::Point3f> map3D) const
+void UserInterface::showMap(const std::vector<cv::Point3f>& map3D, const cv::Matx44f& cameraPose)
 {
-	//todo
+	mapWindow.render(map3D, cameraPose);
 }
 
-const UserAction& UserInterface::pollAction()
+UserAction UserInterface::pollAction()
 {
-	// TODO: insérer une instruction return ici
-	return UserAction::NONE;
+
+	#ifdef _WIN32
+		// On Windows, the message queue is shared by every window of the thread.
+		// cv::pollKey() (called in controlPanel.pollAction()) already pumps and
+		// dispatches all pending messages, including those of the GLFW window.
+		// Calling glfwPollEvents() here as well would let it consume the keyboard
+		// messages of the OpenCV window before pollKey() can read them.	
+	#else
+		//I need to verify but on other platforms, GLFW (X11/Wayland/Cocoa) and OpenCV highgui (GTK/Cocoa)
+		// read events from separate sources, so they cannot steal each other's events.
+		mapWindow.pollEvents();
+	#endif
+	if (glfwWindowShouldClose(mapWindow.getWindow()))
+		return UserAction::QUIT;
+	UserAction action = controlPanel.pollAction();
+	return action;
 }
 
 void UserInterface::close()
 {
-	//todo
+	mapWindow.close();
+	videoWindow.close();
 }

@@ -1,13 +1,14 @@
 #include <iostream>
 #include <filesystem>
 #include <opencv2/opencv.hpp>
-#include "../include/FrameData.hpp"
-#include "../include/MapWindow.hpp"
+#include "../include/VideoStream.hpp"
+#include "../include/UserInterface.hpp"
 
 int main() {
     try
     {
-        MapWindow mapWindow("mapwindow", 500, 500);
+
+        UserInterface userInterface;
         std::vector<cv::Point3f> pts;
 
         // 1. Grille au sol (Y = +1.0m, X de -2m à +2m, Z de 1m à 5m)
@@ -66,10 +67,22 @@ int main() {
             -sy, cy * sx, cy * cx, 1.5f,
             0.0f, 0.0f, 0.0f, 1.0f
         );
-        while (!glfwWindowShouldClose(mapWindow.getWindow()))
+        cv::Mat frame;
+        VideoStream videoStream(0);
+        Camera camera;
+        bool is_opened = true;
+        while (is_opened)
         {
-            mapWindow.render(pts, poseCV);
+            videoStream.read(frame);
+            FrameData frameData(1, frame, std::make_shared<Camera>(camera));
+            userInterface.showMap(pts, poseCV);
+            userInterface.showFrame(frameData);
+            
+
+            if (userInterface.pollAction() == UserAction::QUIT)
+                is_opened = false;
         }
+        userInterface.close();
     }
     catch (const std::exception& e)
     {

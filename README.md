@@ -6,7 +6,7 @@ This project focuses on clean software engineering principles, strict separation
 
 ---
 
-## 🛠 Features & Architecture
+## Features & Architecture
 
 * **Modular Architecture (MVC):**
   * **Model:** Handles optical sensor modeling (`Camera`), calibration (`Calibration`), video ingestion (`VideoStream`), frame DTOs (`FrameData`), feature extraction, tracking, and mapping.
@@ -19,7 +19,7 @@ This project focuses on clean software engineering principles, strict separation
 
 ---
 
-## 📋 Prerequisites
+## Prerequisites
 
 * **C++ Compiler:** Supporting C++17 or C++20 (GCC, Clang, or MSVC).
 * **CMake:** Version 3.15 or higher.
@@ -28,11 +28,11 @@ This project focuses on clean software engineering principles, strict separation
 
 ---
 
-## 🚀 Building the Project
+## Building the Project
 
 ### 1. Clone the repository
 ```bash
-git clone https://github.com/Tolram89/slam-monocular.git
+git clone [https://github.com/Tolram89/slam-monocular.git](https://github.com/Tolram89/slam-monocular.git)
 cd slam-monocular
 ```
 
@@ -54,7 +54,7 @@ cmake --build build --config Release
 
 ---
 
-## 🧪 Running Unit Tests
+## Running Unit Tests
 
 To execute the unit test suite built with GoogleTest:
 
@@ -70,21 +70,32 @@ Or run the test binary directly:
 
 ---
 
-## 🎮 Controls & Keyboard Shortcuts
+## Controls & Keyboard Shortcuts
 
-Interactions are processed synchronously by the `ControlPanel` component using non-blocking keyboard polling:
+### Application Actions (`ControlPanel`)
+Interactions are processed synchronously by the `ControlPanel` component using non-blocking keyboard polling (`cv::pollKey()`):
 
 | Key | Action | Description |
 | :---: | :---: | :--- |
 | `S` / `s` | `START` | Starts the SLAM tracking and mapping pipeline. |
 | `C` / `c` | `CALIBRATE` | Triggers corner detection and calibration procedure. |
-| `Q` / `q` / `Esc` | `QUIT` | Gracefully closes windows and exits the application. |
+| `Esc` | `QUIT` | Gracefully closes windows and exits the application. |
 
 *Note: The `PAUSE` action is intentionally disabled in V1 to preserve spatiotemporal continuity and prevent tracking loss.*
 
+### 3D Map Navigation (`MapWindow` / `FreeCamera`)
+When the 3D map window is focused, keyboard input controls the free-fly inspection camera (`FreeCamera`) and window lifecycle:
+
+| Key | Action | Description |
+| :---: | :---: | :--- |
+| `w` / `s` | Move Forward / Backward | Moves the inspection camera along its horizontal forward axis. |
+| `q` / `d` | Move Left / Right | Strafes the inspection camera along its right axis. |
+| `a` / `e` | Rotate Left / Right | Rotates the inspection camera horizontally (yaw). |
+| `Esc` | Close Window | Marks the GLFW window to close. |
+
 ---
 
-## 📚 Generating API Documentation
+## Generating API Documentation
 
 The source headers contain inline Doxygen annotations. To build the HTML documentation:
 
@@ -96,6 +107,7 @@ The generated documentation will be available in `docs/html/index.html`.
 
 ---
 
-## 📄 License
+## License
 
 Distributed under the MIT License. See `LICENSE` for more information.
+````[cite: 14, 18, 19]

@@ -49,18 +49,7 @@ TEST(ControlPanel, TestCalibrateWithcKey)
 	ControlPanel c;
 	EXPECT_TRUE(c.pollAction() == UserAction::CALIBRATE);
 }
-TEST(ControlPanel, TestQuitWithQKey)
-{
-	simulated_key = 81;
-	ControlPanel c;
-	EXPECT_TRUE(c.pollAction() == UserAction::QUIT);
-}
-TEST(ControlPanel, TestQuitWithqKey)
-{
-	simulated_key = 113;
-	ControlPanel c;
-	EXPECT_TRUE(c.pollAction() == UserAction::QUIT);
-}
+
 TEST(ControlPanel, TestQuitWithEscKey)
 {
 	simulated_key = 27;
