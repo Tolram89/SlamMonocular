@@ -7,6 +7,6 @@ DoubleFrameData::DoubleFrameData(std::shared_ptr<const FrameData> previous, std:
 		throw std::runtime_error("Previous can't be nullptr");
 	if (this->current == nullptr)
 		throw std::runtime_error("Current can't be nullptr");
-	if(this->current == this->previous)
-		throw std::runtime_error("Current and previous can't be the same")
+	if (this->current == this->previous)
+		throw std::runtime_error("Current and previous can't be the same");
 }
