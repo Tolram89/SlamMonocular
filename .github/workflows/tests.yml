@@ -13,7 +13,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install build and test dependencies
+      - name: Install minimal system build tools
         run: |
           sudo apt-get update
           sudo apt-get install -y --no-install-recommends \
@@ -22,22 +22,29 @@ jobs:
             ninja-build \
             ccache \
             libgl-dev \
-            libglfw3-dev \
-            libglm-dev \
-            libopencv-dev \
-            libgtest-dev
+            libx11-dev \
+            libxrandr-dev \
+            libxinerama-dev \
+            libxcursor-dev \
+            libxi-dev
+
+      - name: Setup vcpkg
+        uses: microsoft/setup-vcpkg@v1
+        with:
+          cache: true
 
       - name: Cache ccache
         uses: actions/cache@v5
         with:
           path: ~/.cache/ccache
-          key: ccache-${{ runner.os }}-cpp20-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt') }}
+          key: ccache-${{ runner.os }}-cpp20-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt', 'vcpkg.json') }}
           restore-keys: |
             ccache-${{ runner.os }}-cpp20-
 
-      - name: Configure CMake
+      - name: Configure CMake with vcpkg toolchain
         run: |
           cmake -S . -B build -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE=${{ env.VCPKG_ROOT }}/scripts/buildsystems/vcpkg.cmake \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DBUILD_TESTING=ON
