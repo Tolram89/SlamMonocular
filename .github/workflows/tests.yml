@@ -21,6 +21,11 @@ jobs:
             cmake \
             ninja-build \
             ccache \
+            curl \
+            zip \
+            unzip \
+            tar \
+            pkg-config \
             libgl-dev \
             libx11-dev \
             libxrandr-dev \
@@ -28,10 +33,26 @@ jobs:
             libxcursor-dev \
             libxi-dev
 
-      - name: Setup vcpkg
-        uses: microsoft/setup-vcpkg@v1
+      - name: Cache vcpkg & installed ports
+        uses: actions/cache@v5
         with:
-          cache: true
+          path: |
+            ${{ runner.temp }}/vcpkg
+            build/vcpkg_installed
+          key: vcpkg-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-${{ runner.os }}-
+
+      - name: Setup vcpkg
+        run: |
+          VCPKG_ROOT="${{ runner.temp }}/vcpkg"
+          if [ ! -d "$VCPKG_ROOT/.git" ]; then
+            git clone --depth 1 https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+          fi
+          if [ ! -x "$VCPKG_ROOT/vcpkg" ]; then
+            "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
+          fi
+          echo "VCPKG_ROOT=$VCPKG_ROOT" >> "$GITHUB_ENV"
 
       - name: Cache ccache
         uses: actions/cache@v5
@@ -44,7 +65,7 @@ jobs:
       - name: Configure CMake with vcpkg toolchain
         run: |
           cmake -S . -B build -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=${{ env.VCPKG_ROOT }}/scripts/buildsystems/vcpkg.cmake \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DBUILD_TESTING=ON
