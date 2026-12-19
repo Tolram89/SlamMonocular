@@ -32,7 +32,7 @@ private:
 	float deltaTime = 0;     ///< Time elapsed between the current and previous frame (in seconds).
 	float lastFrame = 0;     ///< Timestamp of the previous frame (in seconds).
 
-	int map3dSize = 0;       ///< Cached number of 3D points currently uploaded to mapVBO.
+	size_t map3dSize = 0;       ///< Cached number of 3D points currently uploaded to mapVBO.
 
 	/**
 	 * @brief GLFW callback updating the OpenGL viewport when the framebuffer is resized.
@@ -40,7 +40,7 @@ private:
 	 * @param width New framebuffer width in pixels.
 	 * @param height New framebuffer height in pixels.
 	 */
-	static void framebuffer_size_callback(GLFWwindow* window, int width, int height);
+	static void framebuffer_size_callback(GLFWwindow*, int width, int height);
 
 	/**
 	 * @brief Converts a 4x4 camera pose from the OpenCV coordinate system to an OpenGL mat4.
