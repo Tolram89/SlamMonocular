@@ -106,7 +106,19 @@ jobs:
           key: vcpkg-bin-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
 
       - name: Build tests
-        run: cmake --build build --parallel
+        run: |
+          set -o pipefail
+          cmake --build build --parallel 2>&1 | tee build.log
+
+      - name: Warnings summary
+        if: always()
+        run: |
+          {
+            echo "## Warnings de compilation"
+            echo '```'
+            grep "warning:" build.log | sed "s|$GITHUB_WORKSPACE/||" | sort -u || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run unit tests
         working-directory: build
