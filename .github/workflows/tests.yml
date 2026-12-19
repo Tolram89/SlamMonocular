@@ -31,7 +31,11 @@ jobs:
             libxrandr-dev \
             libxinerama-dev \
             libxcursor-dev \
-            libxi-dev
+            libxi-dev \
+            autoconf \
+            autoconf-archive \
+            automake \
+            libtool
 
       - name: Cache vcpkg & installed ports
         uses: actions/cache@v5
