@@ -22,12 +22,12 @@
   */
 class MapWindow {
 private:
-	int screenWidth = 500, screenHeight = 500; ///< Viewport dimensions in pixels.
 	std::string title;       ///< Window title.
 	GLuint mapVAO = 0, mapVBO = 0, cursorVAO = 0, cursorVBO = 0; ///< OpenGL VAOs/VBOs for point cloud and frustum.
 	GLFWwindow* window = nullptr; ///< Underlying GLFW window handle.
 	std::unique_ptr<Shader> shader; ///< Shader program used for rendering lines and points.
 	FreeCamera camera;       ///< Navigation camera used to inspect the 3D scene.
+	int screenWidth = 500, screenHeight = 500; ///< Viewport dimensions in pixels.
 
 	float deltaTime = 0;     ///< Time elapsed between the current and previous frame (in seconds).
 	float lastFrame = 0;     ///< Timestamp of the previous frame (in seconds).
