@@ -7,11 +7,13 @@ Preprocessing::Preprocessing(const Camera& camera, cv::Size size)
 	if (!(size.width > 0 && size.height > 0) ||  size.empty())
 		throw std::invalid_argument("Size is not correct");
 
-//cv::initUndistortRectifyMap(camera.getCameraMatrix(),camera.getDistCoeffs(), camera.getCameraMatrix(), )
+	cv::initUndistortRectifyMap(camera.getCameraMatrix(), camera.getDistCoeffs(), cv::Mat(), camera.getCameraMatrix(), size, CV_16SC2, mapX, mapY);
+	if (mapX.empty() || mapY.empty())
+		throw std::runtime_error("MapX and MapY are empty");
 }		
 
 
-void Preprocessing::undistort(const FrameData& frame)
+void Preprocessing::undistort(FrameData& frame)
 {
 	//TODO
 }

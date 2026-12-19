@@ -8,6 +8,6 @@ private:
 	cv::Mat mapY;
 public:
 	Preprocessing(const Camera& camera, cv::Size size);
-	void undistort(const FrameData& frame);
+	void undistort(FrameData& frame);
 
 };
