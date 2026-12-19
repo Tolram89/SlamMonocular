@@ -124,9 +124,30 @@ jobs:
         working-directory: build
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
-        run: xvfb-run -a ctest --output-on-failure --output-junit test-results.xml
+        run: |
+          set -o pipefail
+          xvfb-run -a ctest --output-on-failure --output-junit test-results.xml 2>&1 | tee ../ctest.log
+
+      - name: Tests summary
+        if: always()
+        run: |
+          {
+            echo "## Résultat des tests"
+            grep -E "tests passed|tests failed" ctest.log || true
+            if grep -q "The following tests FAILED" ctest.log; then
+              echo '### Tests échoués'
+              echo '```'
+              sed -n '/The following tests FAILED/,$p' ctest.log
+              echo '```'
+              echo '### Détails'
+              echo '```'
+              grep -E -B1 -A6 "Failure|runtime error|ERROR: AddressSanitizer" ctest.log | head -n 100 || true
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Configure CMake with sanitizers
+        if: github.event_name == 'pull_request'
         run: |
           cmake -S . -B build-asan -G Ninja \
             -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
@@ -137,9 +158,11 @@ jobs:
             -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
 
       - name: Build tests with sanitizers
+        if: github.event_name == 'pull_request'
         run: cmake --build build-asan --parallel
 
       - name: Run unit tests with sanitizers
+        if: github.event_name == 'pull_request'
         working-directory: build-asan
         env:
           LIBGL_ALWAYS_SOFTWARE: "1"
