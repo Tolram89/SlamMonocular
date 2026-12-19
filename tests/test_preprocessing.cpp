@@ -6,7 +6,6 @@
 class PreprocessingFixture : public ::testing::Test {
 protected:
 	void SetUp() override {
-		camera1.setIntrinsics(K, dist);
 		if (!camera1.setIntrinsics(K, dist))
 			std::cerr << "intrinsics not set" << std::endl;
 	}
