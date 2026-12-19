@@ -34,7 +34,7 @@ Shader::Shader(const std::string& vertexSource, const std::string& fragmentSourc
 		vertexCode = vShaderStream.str();
 		fragmentCode = fShaderStream.str();
 	}
-	catch (std::ifstream::failure e)
+	catch (std::ifstream::failure& e)
 	{
 		throw std::runtime_error("ERROR::SHADER::FILE_NOT_SUCCESFULLY_READ");
 	}
