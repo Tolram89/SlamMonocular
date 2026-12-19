@@ -3,7 +3,7 @@
 #include <memory>
 #include <array>
 
-void MapWindow::framebuffer_size_callback(GLFWwindow* window, int width, int height)
+void MapWindow::framebuffer_size_callback(GLFWwindow*, int width, int height)
 {
 	glViewport(0, 0, width, height);
 }
@@ -137,7 +137,7 @@ MapWindow::~MapWindow()
 void MapWindow::render(const std::vector<cv::Point3f>& map3D, const cv::Matx44f& cameraPose)
 {
 	
-	float currentFrame = glfwGetTime();
+	float currentFrame = static_cast<float>(glfwGetTime());
 	deltaTime = currentFrame - lastFrame;
 	lastFrame = currentFrame;
 

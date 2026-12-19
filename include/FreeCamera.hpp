@@ -20,10 +20,10 @@ private:
 	float pitch;             ///< Elevation angle toward the scene (in degrees).
 	glm::vec3 position;      ///< Camera eye position in world coordinates (x, height, z).
 	glm::vec3 Front;         ///< Normalized forward direction vector.
-	glm::vec3 Up;            ///< Normalized local up vector.
-	glm::vec3 Right;         ///< Normalized local right vector.
-	glm::vec3 WorldUp;       ///< Global up reference vector.
 	float MovementSpeed;     ///< Base translation speed in world units per second.
+	glm::vec3 WorldUp;       ///< Global up reference vector.
+	glm::vec3 Right;         ///< Normalized local right vector.
+	glm::vec3 Up;            ///< Normalized local up vector.
 
 	/**
 	 * @brief Wraps an angle in degrees into the [0, 360) range.

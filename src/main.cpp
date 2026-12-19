@@ -77,7 +77,6 @@ int main() {
             FrameData frameData(1, frame, std::make_shared<Camera>(camera));
             userInterface.showMap(pts, poseCV);
             userInterface.showFrame(frameData);
-            
 
             if (userInterface.pollAction() == UserAction::QUIT)
                 is_opened = false;

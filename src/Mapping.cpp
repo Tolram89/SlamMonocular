@@ -15,5 +15,5 @@ const std::vector<cv::Point3f>& Mapping::getMap() const
 {
 	// TODO: insérer une instruction return ici
 
-	return {};
+	return map3D;
 }
