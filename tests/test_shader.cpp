@@ -12,22 +12,29 @@ protected:
     std::string validFragmentShader = std::string(TEST_SHADER_DIR) + "shader/validFragmentShader.glsl";
 
     void SetUp() override {
-        glfwInit();
+        if (!glfwInit()) {
+            GTEST_SKIP() << "glfwInit a échoué (pas d'affichage ?)";
+        }
         glfwWindowHint(GLFW_VISIBLE, GLFW_FALSE);
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3); 
-        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3); 
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
+        glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
         glfwWindowHint(GLFW_OPENGL_PROFILE, GLFW_OPENGL_CORE_PROFILE);
         window = glfwCreateWindow(800, 600, "ShaderTest", nullptr, nullptr);
-        glfwMakeContextCurrent(window);
-        gladLoadGLLoader((GLADloadproc)glfwGetProcAddress);
-    }
-    
-    void TearDown() override {
-        if(window)
-        {
-            glfwDestroyWindow(window);
-            glfwTerminate();
+        if (!window) {
+            GTEST_SKIP() << "Impossible de créer un contexte OpenGL 3.3";
         }
+        glfwMakeContextCurrent(window);
+        if (!gladLoadGLLoader((GLADloadproc)glfwGetProcAddress)) {
+            GTEST_SKIP() << "glad n'a pas pu charger OpenGL";
+        }
+    }
+
+    void TearDown() override {
+        if (window) {
+            glfwDestroyWindow(window);
+            window = nullptr;
+        }
+        glfwTerminate();
     }
 };
 
