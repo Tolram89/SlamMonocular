@@ -7,7 +7,8 @@ Calibration::Calibration(float squareSize, cv::Size patternSize)
 {
 
 	if (patternSize.width <= 0 || patternSize.height <= 0)
-		throw std::invalid_argument("patternSize width and height must be strictly greater than 0");
+		
+		std::invalid_argument("patternSize width and height must be strictly greater than 0");
 	if (squareSize <= 0)
 		throw std::invalid_argument("squareSize must be strictly greater than 0");
 }

@@ -3,9 +3,9 @@
 Preprocessing::Preprocessing(const Camera& camera, cv::Size size)
 {
 	if (!camera.isCalibrated())
-		throw std::exception("Camera is not calibrated");
+		throw std::logic_error("Camera is not calibrated");
 	if (!(size.width > 0 && size.height > 0) ||  size.empty())
-		throw std::exception("Size is not correct");
+		throw std::invalid_argument("Size is not correct");
 
 //cv::initUndistortRectifyMap(camera.getCameraMatrix(),camera.getDistCoeffs(), camera.getCameraMatrix(), )
 }		
