@@ -33,3 +33,8 @@ add_executable(shader_tests test_shader.cpp )
 target_link_libraries(shader_tests PRIVATE slam_core ${OpenCV_LIBS} GTest::gtest_main)
 gtest_discover_tests(shader_tests)
 target_compile_definitions(shader_tests PRIVATE TEST_SHADER_DIR="${CMAKE_CURRENT_SOURCE_DIR}/")
+
+#test pour Preprocessing
+add_executable(preprocessing_tests test_preprocessing.cpp)
+target_link_libraries(preprocessing_tests PRIVATE slam_core GTest::gtest_main)
+gtest_discover_tests(preprocessing_tests)
