@@ -26,16 +26,31 @@ jobs:
             unzip \
             tar \
             pkg-config \
+            autoconf \
+            autoconf-archive \
+            automake \
+            libtool \
+            libltdl-dev \
+            bison \
+            flex \
+            gperf \
+            python3-jinja2 \
+            extra-cmake-modules \
+            wayland-protocols \
+            libwayland-dev \
+            libxkbcommon-dev \
+            xorg-dev \
             libgl-dev \
+            libgl1-mesa-dev \
+            libglu1-mesa-dev \
+            libegl1-mesa-dev \
             libx11-dev \
             libxrandr-dev \
             libxinerama-dev \
             libxcursor-dev \
             libxi-dev \
-            autoconf \
-            autoconf-archive \
-            automake \
-            libtool
+            libxmu-dev \
+            libxxf86vm-dev
 
       - name: Cache vcpkg & installed ports
         uses: actions/cache@v5
