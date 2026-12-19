@@ -14,8 +14,10 @@ Preprocessing::Preprocessing(const Camera& camera, cv::Size size)
 
 
 void Preprocessing::undistort(FrameData& frame)
-{
-	if (frame.image.size() != mapX.size() || frame.image.empty())
+{	
+	if(frame.image.empty())
+		throw std::invalid_argument("frame can't be empty");
+	if (frame.image.size() != mapX.size())
 		throw std::invalid_argument("Size between the map and the frame size don't correspond");
 	cv::remap(frame.image, frame.image, mapX, mapY, cv::INTER_LINEAR);
 }
