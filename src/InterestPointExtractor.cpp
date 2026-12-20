@@ -1,11 +1,11 @@
 #include "../include/InterestPointExtractor.hpp"
 
-InterestPoints::InterestPoints(int nfeatures)
+InterestPointExtractor::InterestPointExtractor(int nfeatures)
 {
 	//TODO
 }
 
-bool InterestPoints::extract(const FrameData& frame)
+bool InterestPointExtractor::extract(FrameData& frame)
 {
 	//TODO
 	return false;

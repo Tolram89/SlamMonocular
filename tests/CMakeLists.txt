@@ -38,3 +38,8 @@ target_compile_definitions(shader_tests PRIVATE TEST_SHADER_DIR="${CMAKE_CURRENT
 add_executable(preprocessing_tests test_preprocessing.cpp)
 target_link_libraries(preprocessing_tests PRIVATE slam_core GTest::gtest_main)
 gtest_discover_tests(preprocessing_tests)
+
+#test pour InterestPointExtractor
+add_executable(interestPointExtractor_tests test_interestPointExtractor.cpp)
+target_link_libraries(interestPointExtractor_tests PRIVATE slam_core GTest::gtest_main)
+gtest_discover_tests(interestPointExtractor_tests)

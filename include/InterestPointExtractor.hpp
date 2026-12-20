@@ -2,11 +2,11 @@
 #include <opencv2/features2d.hpp>
 #include "FrameData.hpp"
 
-class InterestPoints {
+class InterestPointExtractor {
 private:
 	cv::Ptr<cv::ORB> orb;
 public:
-	InterestPoints(int nfeatures);
-	bool extract(const FrameData& frame);
+	InterestPointExtractor(int nfeatures);
+	bool extract(FrameData& frame);
 
 };

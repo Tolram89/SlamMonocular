@@ -16,7 +16,7 @@ namespace {
 		return img;
 	}
 
-} // namespace
+}
 
 class PreprocessingFixture : public ::testing::Test {
 protected:

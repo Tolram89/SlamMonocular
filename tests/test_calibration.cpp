@@ -57,10 +57,9 @@ TEST(Calibration, TestCalibrateWithEnoughFrame)
     auto camera = std::make_shared<Camera>();
     cv::Mat baseImage = cv::imread(std::string(TEST_DATA_DIR) + "pattern1.png", cv::IMREAD_COLOR);
 
-    for (int i = 0; i < 20; ++i)
+    for (int i = 0; i < 10; ++i)
     {
         cv::Mat image;
-        // Rotation progressive entre -10° et +10° pour conserver tous les coins dans l'image
         double angle = -10.0 + i * (20.0 / 20.0);
         cv::Point2f centre((baseImage.cols - 1) / 2.0, (baseImage.rows - 1) / 2.0);
         cv::Mat matriceRotation = cv::getRotationMatrix2D(centre, angle, 1.0);

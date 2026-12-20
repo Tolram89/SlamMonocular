@@ -12,7 +12,7 @@ private:
 	VideoStream& videoStream;
 	Camera& camera;
 	Preprocessing& preprocessing;
-	InterestPoints& interestPoints;
+	InterestPointExtractor& interestPointExtractor;
 	Calibration& calibration;
 	std::shared_ptr<FrameData> previousFrame;
 	UserInterface& ui;
