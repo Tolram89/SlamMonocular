@@ -28,7 +28,7 @@ glm::vec3 FreeCamera::getHorizontalForward() const
 
 
 FreeCamera::FreeCamera(float height, float pitch)
-	: pitch(pitch), yaw(-90.0f), position(glm::vec3(0,height,0)), Front(glm::vec3(0.0f, 0.0f, -1.0f)), 
+	: yaw(-90.0f), pitch(pitch), position(glm::vec3(0,height,0)), Front(glm::vec3(0.0f, 0.0f, -1.0f)),
     MovementSpeed(2.5f), WorldUp(glm::vec3(0,1,0))
 {
     if (height <= 0.0) {

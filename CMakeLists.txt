@@ -19,6 +19,11 @@ add_library(slam_core STATIC
 target_include_directories(slam_core PUBLIC include ${OpenCV_INCLUDE_DIRS})
 target_link_libraries(slam_core PUBLIC ${OpenCV_LIBS} OpenGL::GL glfw glad::glad glm::glm)
 
+target_compile_options(slam_core PRIVATE
+    $<$<CXX_COMPILER_ID:GNU,Clang>:-Wall;-Wextra>
+    $<$<CXX_COMPILER_ID:MSVC>:/W4>
+)
+
 add_executable(SlamMonocular src/main.cpp)
 target_link_libraries(SlamMonocular PRIVATE slam_core)
 

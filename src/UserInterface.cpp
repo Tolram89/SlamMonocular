@@ -1,8 +1,8 @@
 #include "../include/UserInterface.hpp"
 
 UserInterface::UserInterface()
-	:videoWindow(VideoWindow("videoWindow")), mapWindow(MapWindow("mapWindow", 600,600)),
-	controlPanel(ControlPanel())
+	:controlPanel(ControlPanel()), mapWindow(MapWindow("mapWindow", 600,600)),
+	videoWindow(VideoWindow("videoWindow"))
 {}
 
 void UserInterface::showFrame(const FrameData& frame) const

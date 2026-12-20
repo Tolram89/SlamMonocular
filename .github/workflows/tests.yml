@@ -1,9 +1,20 @@
 name: Unit Tests
 
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions: 
+  contents: read
+
 on:
   push:
     branches: ["**"]
   pull_request:
+
+env:
+  VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+  VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-binary-cache
 
 jobs:
   ctest:
@@ -11,7 +22,7 @@ jobs:
 
     steps:
       - name: Checkout repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
 
       - name: Install minimal system build tools
         run: |
@@ -21,37 +32,154 @@ jobs:
             cmake \
             ninja-build \
             ccache \
+            curl \
+            zip \
+            unzip \
+            tar \
+            pkg-config \
+            autoconf \
+            autoconf-archive \
+            automake \
+            libtool \
+            libltdl-dev \
+            bison \
+            flex \
+            gperf \
+            python3-jinja2 \
+            extra-cmake-modules \
+            wayland-protocols \
+            libwayland-dev \
+            libxkbcommon-dev \
+            xorg-dev \
             libgl-dev \
+            libgl1-mesa-dev \
+            libglu1-mesa-dev \
+            libegl1-mesa-dev \
             libx11-dev \
             libxrandr-dev \
             libxinerama-dev \
             libxcursor-dev \
-            libxi-dev
+            libxi-dev \
+            libxmu-dev \
+            libxxf86vm-dev \
+            xvfb \
+            libgl1-mesa-dri \
+            libglx-mesa0
 
-      - name: Setup vcpkg
-        uses: microsoft/setup-vcpkg@v1
+      - name: Restore vcpkg binary cache
+        id: vcpkg-cache
+        uses: actions/cache/restore@v5
         with:
-          cache: true
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: vcpkg-bin-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+          restore-keys: |
+            vcpkg-bin-${{ runner.os }}-
 
-      - name: Cache ccache
-        uses: actions/cache@v5
+      - name: Restore ccache
+        uses: actions/cache/restore@v5
         with:
           path: ~/.cache/ccache
-          key: ccache-${{ runner.os }}-cpp20-${{ hashFiles('CMakeLists.txt', 'tests/CMakeLists.txt', 'vcpkg.json') }}
+          key: ccache-${{ runner.os }}-${{ github.sha }}
           restore-keys: |
-            ccache-${{ runner.os }}-cpp20-
+            ccache-${{ runner.os }}-
+
+      - name: Setup vcpkg
+        run: |
+          mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE"
+          git clone  https://github.com/microsoft/vcpkg.git "$VCPKG_ROOT"
+          "$VCPKG_ROOT/bootstrap-vcpkg.sh" -disableMetrics
 
       - name: Configure CMake with vcpkg toolchain
         run: |
           cmake -S . -B build -G Ninja \
-            -DCMAKE_TOOLCHAIN_FILE=${{ env.VCPKG_ROOT }}/scripts/buildsystems/vcpkg.cmake \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
             -DCMAKE_C_COMPILER_LAUNCHER=ccache \
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DBUILD_TESTING=ON
 
+      # Sauvegarde dès que vcpkg a fini, même si la suite échoue
+      - name: Save vcpkg binary cache
+        if: always() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+          key: vcpkg-bin-${{ runner.os }}-${{ hashFiles('vcpkg.json') }}
+
       - name: Build tests
-        run: cmake --build build --parallel
+        run: |
+          set -o pipefail
+          cmake --build build --parallel 2>&1 | tee build.log
+
+      - name: Warnings summary
+        if: always()
+        run: |
+          {
+            echo "## Warnings de compilation"
+            echo '```'
+            grep "warning:" build.log | sed "s|$GITHUB_WORKSPACE/||" | sort -u || true
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Run unit tests
         working-directory: build
-        run: ctest --output-on-failure --output-junit test-results.xml
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+        run: |
+          set -o pipefail
+          xvfb-run -a ctest --output-on-failure --output-junit test-results.xml 2>&1 | tee ../ctest.log
+
+      - name: Tests summary
+        if: always()
+        run: |
+          {
+            echo "## Résultat des tests"
+            grep -E "tests passed|tests failed" ctest.log || true
+            if grep -q "The following tests FAILED" ctest.log; then
+              echo '### Tests échoués'
+              echo '```'
+              sed -n '/The following tests FAILED/,$p' ctest.log
+              echo '```'
+              echo '### Détails'
+              echo '```'
+              grep -E -B1 -A6 "Failure|runtime error|ERROR: AddressSanitizer" ctest.log | head -n 100 || true
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Configure CMake with sanitizers
+        if: github.event_name == 'pull_request'
+        run: |
+          cmake -S . -B build-asan -G Ninja \
+            -DCMAKE_TOOLCHAIN_FILE="$VCPKG_ROOT/scripts/buildsystems/vcpkg.cmake" \
+            -DCMAKE_C_COMPILER_LAUNCHER=ccache \
+            -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
+            -DBUILD_TESTING=ON \
+            -DCMAKE_CXX_FLAGS="-g -fsanitize=address,undefined -fno-sanitize-recover=undefined -fno-omit-frame-pointer" \
+            -DCMAKE_EXE_LINKER_FLAGS="-fsanitize=address,undefined"
+
+      - name: Build tests with sanitizers
+        if: github.event_name == 'pull_request'
+        run: cmake --build build-asan --parallel
+
+      - name: Run unit tests with sanitizers
+        if: github.event_name == 'pull_request'
+        working-directory: build-asan
+        env:
+          LIBGL_ALWAYS_SOFTWARE: "1"
+          ASAN_OPTIONS: detect_leaks=0
+          UBSAN_OPTIONS: print_stacktrace=1
+        run: xvfb-run -a ctest --output-on-failure
+
+      - name: Upload test results
+        if: always()
+        uses: actions/upload-artifact@v7.0.2
+        with:
+          name: test-results
+          path: build/test-results.xml
+
+      - name: Save ccache
+        if: always()
+        uses: actions/cache/save@v5
+        with:
+          path: ~/.cache/ccache
+          key: ccache-${{ runner.os }}-${{ github.sha }}

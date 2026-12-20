@@ -23,16 +23,16 @@
 class MapWindow {
 private:
 	std::string title;       ///< Window title.
-	int screenWidth = 500, screenHeight = 500; ///< Viewport dimensions in pixels.
 	GLuint mapVAO = 0, mapVBO = 0, cursorVAO = 0, cursorVBO = 0; ///< OpenGL VAOs/VBOs for point cloud and frustum.
-	FreeCamera camera;       ///< Navigation camera used to inspect the 3D scene.
 	GLFWwindow* window = nullptr; ///< Underlying GLFW window handle.
 	std::unique_ptr<Shader> shader; ///< Shader program used for rendering lines and points.
+	FreeCamera camera;       ///< Navigation camera used to inspect the 3D scene.
+	int screenWidth = 500, screenHeight = 500; ///< Viewport dimensions in pixels.
 
 	float deltaTime = 0;     ///< Time elapsed between the current and previous frame (in seconds).
 	float lastFrame = 0;     ///< Timestamp of the previous frame (in seconds).
 
-	int map3dSize = 0;       ///< Cached number of 3D points currently uploaded to mapVBO.
+	size_t map3dSize = 0;       ///< Cached number of 3D points currently uploaded to mapVBO.
 
 	/**
 	 * @brief GLFW callback updating the OpenGL viewport when the framebuffer is resized.
@@ -40,7 +40,7 @@ private:
 	 * @param width New framebuffer width in pixels.
 	 * @param height New framebuffer height in pixels.
 	 */
-	static void framebuffer_size_callback(GLFWwindow* window, int width, int height);
+	static void framebuffer_size_callback(GLFWwindow*, int width, int height);
 
 	/**
 	 * @brief Converts a 4x4 camera pose from the OpenCV coordinate system to an OpenGL mat4.

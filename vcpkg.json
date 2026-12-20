@@ -1,0 +1,13 @@
+{
+  "$schema": "https://raw.githubusercontent.com/microsoft/vcpkg-tool/main/docs/vcpkg.schema.json",
+  "name": "slam-monocular",
+  "version-string": "0.1.0",
+  "dependencies": [
+    "opencv",
+    "glfw3",
+    "glad",
+    "glm",
+    "gtest"
+  ],
+  "builtin-baseline": "7ff71c68261ecf3b60cdb8772f2e6759ee0a71b1"
+}
