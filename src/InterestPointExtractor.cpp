@@ -9,7 +9,9 @@ InterestPointExtractor::InterestPointExtractor(int nfeatures)
 
 bool InterestPointExtractor::extract(FrameData& frame)
 {
-	if(frame.image.empty())
-	
-	return false;
+	if (frame.image.empty())
+		throw std::invalid_argument("the frame is empty");
+	if(!orb.empty())
+		orb->detectAndCompute(frame.image, NULL, frame.keypoints, frame.descriptors);
+	return !frame.keypoints.empty();
 }
