@@ -2,11 +2,14 @@
 
 InterestPointExtractor::InterestPointExtractor(int nfeatures)
 {
-	//TODO
+	if (nfeatures <= 0)
+		throw std::invalid_argument("nfeature has to be positive");
+	orb = cv::ORB::create(nfeatures);
 }
 
 bool InterestPointExtractor::extract(FrameData& frame)
 {
-	//TODO
+	if(frame.image.empty())
+	
 	return false;
 }
