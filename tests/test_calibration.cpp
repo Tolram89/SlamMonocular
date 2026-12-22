@@ -57,7 +57,7 @@ TEST(Calibration, TestCalibrateWithEnoughFrame)
     auto camera = std::make_shared<Camera>();
     cv::Mat baseImage = cv::imread(std::string(TEST_DATA_DIR) + "pattern1.png", cv::IMREAD_COLOR);
 
-    for (int i = 0; i < 10; ++i)
+    for (int i = 0; i < 20; ++i)
     {
         cv::Mat image;
         double angle = -10.0 + i * (20.0 / 20.0);
