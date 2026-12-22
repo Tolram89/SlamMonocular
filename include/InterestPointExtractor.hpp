@@ -6,7 +6,7 @@ class InterestPointExtractor {
 private:
 	cv::Ptr<cv::ORB> orb;
 public:
-	InterestPointExtractor(int nfeatures);
+	explicit InterestPointExtractor(int nfeatures);
 	bool extract(FrameData& frame);
 
 };

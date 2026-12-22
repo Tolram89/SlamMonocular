@@ -80,17 +80,35 @@ int main() {
         if(camera.loadIntrinsics(calibPath.string()))
             std::cout << "calibré";
         bool is_opened = true;
+
+        Preprocessing pre(camera, videoStream.getFrameSize());
         InterestPointExtractor interest(1000);
+
+        using clock = std::chrono::steady_clock;
+        auto lastFpsTime = clock::now();
+        int frameCount = 0;
+        double fps = 0.0;
+
         while (is_opened)
         {
             videoStream.read(frame);
             FrameData frameData(1, frame, std::make_shared<Camera>(camera));
             userInterface.showMap(pts, poseCV);
 
-            Preprocessing pre(camera, frame.size());
+            
             pre.undistort(frameData);
             interest.extract(frameData);
             userInterface.showFrame(frameData);
+
+            ++frameCount;
+            const auto now = clock::now();
+            const double elapsedSec = std::chrono::duration<double>(now - lastFpsTime).count();
+            if (elapsedSec >= 1.0) {
+                fps = frameCount / elapsedSec;
+                frameCount = 0;
+                lastFpsTime = now;
+                std::cout << "\rFPS: " << fps << std::flush;
+            }
 
             UserAction action = userInterface.pollAction();
             if (action == UserAction::QUIT)
@@ -117,7 +135,10 @@ int main() {
                     userInterface.showFrame(frameData);
                     UserAction action = userInterface.pollAction();
                     if (action == UserAction::QUIT)
+                    {
                         is_opened = false;
+                        break;
+                    }
                 }
 
 
