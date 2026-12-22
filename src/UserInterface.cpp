@@ -29,9 +29,10 @@ UserAction UserInterface::pollAction()
 		// read events from separate sources, so they cannot steal each other's events.
 		mapWindow.pollEvents();
 	#endif
+		UserAction action = controlPanel.pollAction();
+
 	if (glfwWindowShouldClose(mapWindow.getWindow()))
 		return UserAction::QUIT;
-	UserAction action = controlPanel.pollAction();
 	return action;
 }
 

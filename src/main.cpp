@@ -3,6 +3,11 @@
 #include <opencv2/opencv.hpp>
 #include "../include/VideoStream.hpp"
 #include "../include/UserInterface.hpp"
+#include "../include/Calibration.hpp"
+#include "../include/Preprocessing.hpp"
+#include "../include/InterestPointExtractor.hpp"
+
+#include <chrono>
 
 int main() {
     try
@@ -70,16 +75,58 @@ int main() {
         cv::Mat frame;
         VideoStream videoStream(0);
         Camera camera;
+        const std::filesystem::path configDir{ SLAM_CONFIG_DIR };
+        const std::filesystem::path calibPath = configDir / "calibration.yaml";
+        if(camera.loadIntrinsics(calibPath.string()))
+            std::cout << "calibré";
         bool is_opened = true;
+        InterestPointExtractor interest(1000);
         while (is_opened)
         {
             videoStream.read(frame);
             FrameData frameData(1, frame, std::make_shared<Camera>(camera));
             userInterface.showMap(pts, poseCV);
+
+            Preprocessing pre(camera, frame.size());
+            pre.undistort(frameData);
+            interest.extract(frameData);
             userInterface.showFrame(frameData);
 
-            if (userInterface.pollAction() == UserAction::QUIT)
+            UserAction action = userInterface.pollAction();
+            if (action == UserAction::QUIT)
                 is_opened = false;
+            else if (action == UserAction::CALIBRATE)
+            {
+                Calibration calibration(0.02f, cv::Size(9, 6));
+
+                using namespace std::chrono_literals;
+                using clock = std::chrono::steady_clock;
+
+                auto last_run = clock::now() - 1s;
+
+                while (calibration.getFrameCount()<20)
+                {
+                    videoStream.read(frame);
+                    FrameData frameData(1, frame, std::make_shared<Camera>(camera));
+                    userInterface.showMap(pts, poseCV);
+                    const auto now = clock::now();
+                    if (now - last_run >= 1s) {
+                        calibration.addFrame(frameData);;
+                        last_run = now; // Réinitialise le délai à partir de maintenant
+                    }
+                    userInterface.showFrame(frameData);
+                    UserAction action = userInterface.pollAction();
+                    if (action == UserAction::QUIT)
+                        is_opened = false;
+                }
+
+
+                if (calibration.calibrate(camera)) {
+                    std::filesystem::create_directories(configDir);
+                    camera.saveIntrinsics(calibPath.string());
+                }
+
+            }
         }
         userInterface.close();
     }

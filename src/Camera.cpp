@@ -77,17 +77,24 @@ bool Camera::isCalibrated() const
 
 bool Camera::loadIntrinsics(const std::string& fileName)
 {
-	cv::FileStorage fs(fileName, cv::FileStorage::READ);
-	if (!fs.isOpened()) {
+	try
+	{
+		cv::FileStorage fs(fileName, cv::FileStorage::READ);
+		if (!fs.isOpened()) {
+			return false;
+		}
+		cv::Mat temp_camera_matrix;
+		cv::Mat temp_dist_coeffs;
+		fs["cameraMatrix"] >> temp_camera_matrix;
+		fs["distCoeffs"] >> temp_dist_coeffs;
+
+		return setIntrinsics(temp_camera_matrix, temp_dist_coeffs);
+	}
+	catch (const std::exception&)
+	{
+		
 		return false;
 	}
-	cv::Mat temp_camera_matrix;
-	cv::Mat temp_dist_coeffs;
-	fs["cameraMatrix"] >> temp_camera_matrix;
-	fs["distCoeffs"] >> temp_dist_coeffs;
-
-	return setIntrinsics(temp_camera_matrix, temp_dist_coeffs);
-	
 	
 }
 
