@@ -28,22 +28,16 @@ add_executable(SlamMonocular src/main.cpp)
 target_link_libraries(SlamMonocular PRIVATE slam_core)
 
 
-set(CONFIG_SOURCE "${CMAKE_SOURCE_DIR}/config")
-set(CONFIG_DEST "$<TARGET_FILE_DIR:SlamMonocular>/config")
-set(EXE_DIR "$<TARGET_FILE_DIR:SlamMonocular>")
+target_compile_definitions(SlamMonocular PRIVATE
+    SLAM_CONFIG_DIR="${CMAKE_SOURCE_DIR}/config"
+)
 
 add_custom_command(TARGET SlamMonocular POST_BUILD
-    COMMAND ${CMAKE_COMMAND} -E make_directory "${CONFIG_DEST}"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
-            "${CONFIG_SOURCE}/calibration.yaml"
-            "${CONFIG_DEST}/calibration.yaml"
     COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_SOURCE_DIR}/src/vertexShader.glsl"
-            "${EXE_DIR}/vertexShader.glsl"
-    COMMAND ${CMAKE_COMMAND} -E copy_if_different
             "${CMAKE_SOURCE_DIR}/src/fragmentShader.glsl"
-            "${EXE_DIR}/fragmentShader.glsl"
-    COMMENT "Initialisation de la configuration si nécessaire"
+            "$<TARGET_FILE_DIR:SlamMonocular>"
+    COMMENT "Copie des shaders"
 )
 enable_testing()
 add_subdirectory(tests)

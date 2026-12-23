@@ -12,7 +12,7 @@ Calibration::Calibration(float squareSize, cv::Size patternSize)
 		throw std::invalid_argument("squareSize must be strictly greater than 0");
 }
 
-bool Calibration::addFrame(const FrameData& frame)
+bool Calibration::addFrame(FrameData& frame)
 {
 	cv::Mat gray;
 	std::vector<cv::Point2f> cornerBuf;
@@ -34,12 +34,15 @@ bool Calibration::addFrame(const FrameData& frame)
 		}
 	}
 
-	bool found = cv::findChessboardCorners(gray, patternSize, cornerBuf, cv::CALIB_CB_ADAPTIVE_THRESH + cv::CALIB_CB_NORMALIZE_IMAGE);
+	bool found = cv::findChessboardCorners(gray, patternSize, cornerBuf, cv::CALIB_CB_ADAPTIVE_THRESH | cv::CALIB_CB_FAST_CHECK);
 
 	if (found) {
+
 		cv::cornerSubPix(gray, cornerBuf, cv::Size(11, 11), cv::Size(-1, -1), cv::TermCriteria(cv::TermCriteria::EPS + cv::TermCriteria::COUNT, 30, 0.1));
 		objectPoints.push_back(objP);
 		imagePoints.push_back(cornerBuf);
+
+		cv::drawChessboardCorners(frame.image,patternSize, cornerBuf, found);
 	}
 	return found;
 }

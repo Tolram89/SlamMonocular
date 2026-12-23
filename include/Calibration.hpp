@@ -35,7 +35,7 @@ public:
      * @param frame FrameData containing the input image.
      * @return true if the chessboard pattern was successfully detected, false otherwise.
      */
-    [[nodiscard]] bool addFrame(const FrameData& frame);
+    [[nodiscard]] bool addFrame(FrameData& frame);
 
     /**
      * @brief Gets the total number of valid frames accumulated for calibration.

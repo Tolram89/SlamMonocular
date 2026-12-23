@@ -60,7 +60,6 @@ TEST(Calibration, TestCalibrateWithEnoughFrame)
     for (int i = 0; i < 20; ++i)
     {
         cv::Mat image;
-        // Rotation progressive entre -10° et +10° pour conserver tous les coins dans l'image
         double angle = -10.0 + i * (20.0 / 20.0);
         cv::Point2f centre((baseImage.cols - 1) / 2.0, (baseImage.rows - 1) / 2.0);
         cv::Mat matriceRotation = cv::getRotationMatrix2D(centre, angle, 1.0);

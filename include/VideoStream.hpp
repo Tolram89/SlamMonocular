@@ -39,4 +39,11 @@ public:
      * @return true if stream is opened.
      */
     [[nodiscard]] bool isOpened() const;
+
+    /**
+    * @brief Return the size of frame
+    * @return size of frame
+    */
+    cv::Size getFrameSize()const;
+
 };

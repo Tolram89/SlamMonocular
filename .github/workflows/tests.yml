@@ -17,6 +17,7 @@ env:
   VCPKG_COMMIT: 9818f30a97
   VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-binary-cache
   VCPKG_DOWNLOADS: ${{ github.workspace }}/.vcpkg-downloads
+  VCPKG_COMMIT: 9818f30a97
 
 jobs:
   ctest:
@@ -78,6 +79,7 @@ jobs:
             ${{ env.VCPKG_DOWNLOADS }}
           key: vcpkg-bin-${{ runner.os }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
           restore-keys: |
+            vcpkg-bin-${{ runner.os }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}-partial-
             vcpkg-bin-${{ runner.os }}-${{ env.VCPKG_COMMIT }}-
 
       - name: Restore ccache
@@ -105,10 +107,8 @@ jobs:
             -DCMAKE_CXX_COMPILER_LAUNCHER=ccache \
             -DBUILD_TESTING=ON
 
-      # Sauvegarde dès que vcpkg a fini avec succès (si la configuration échoue,
-      # cette étape est sautée : on ne fige jamais un cache incomplet).
-      # Le build et les tests qui suivent peuvent échouer sans perdre le cache.
-      - name: Save vcpkg cache
+      # Cache complet : seulement si la configuration a réussi
+      - name: Save vcpkg binary cache
         if: steps.vcpkg-cache.outputs.cache-hit != 'true'
         uses: actions/cache/save@v5
         with:
@@ -116,6 +116,15 @@ jobs:
             ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
             ${{ env.VCPKG_DOWNLOADS }}
           key: vcpkg-bin-${{ runner.os }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}
+     
+      - name: Save partial vcpkg cache
+        if: failure() && steps.vcpkg-cache.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v5
+        with:
+          path: |
+            ${{ env.VCPKG_DEFAULT_BINARY_CACHE }}
+            ${{ env.VCPKG_DOWNLOADS }}
+          key: vcpkg-bin-${{ runner.os }}-${{ env.VCPKG_COMMIT }}-${{ hashFiles('vcpkg.json') }}-partial-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Build tests
         run: |
