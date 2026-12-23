@@ -14,6 +14,7 @@ on:
 
 env:
   VCPKG_ROOT: ${{ github.workspace }}/vcpkg
+  VCPKG_COMMIT: 9818f30a97
   VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-binary-cache
   VCPKG_DOWNLOADS: ${{ github.workspace }}/.vcpkg-downloads
   VCPKG_COMMIT: 9818f30a97
@@ -68,7 +69,8 @@ jobs:
             libgl1-mesa-dri \
             libglx-mesa0
 
-      - name: Restore vcpkg binary cache
+      # Binaires compilés + sources téléchargées par vcpkg
+      - name: Restore vcpkg cache
         id: vcpkg-cache
         uses: actions/cache/restore@v5
         with:
@@ -88,6 +90,8 @@ jobs:
           restore-keys: |
             ccache-${{ runner.os }}-
 
+      # vcpkg est épinglé sur un commit précis : évite que les scripts changent
+      # d'un run à l'autre et invalident le cache de binaires
       - name: Setup vcpkg
         run: |
           mkdir -p "$VCPKG_DEFAULT_BINARY_CACHE" "$VCPKG_DOWNLOADS"
