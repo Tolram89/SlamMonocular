@@ -82,7 +82,7 @@ int main() {
         bool is_opened = true;
 
         Preprocessing pre(camera, videoStream.getFrameSize());
-        InterestPointExtractor interest(1000);
+        InterestPointExtractor interest(3000, 8, 6, 40);
 
         using clock = std::chrono::steady_clock;
         auto lastFpsTime = clock::now();
@@ -107,6 +107,7 @@ int main() {
                 fps = frameCount / elapsedSec;
                 frameCount = 0;
                 lastFpsTime = now;
+                std::cout << "\n" << frameData.keypoints.size() << "\n";
                 std::cout << "\rFPS: " << fps << std::flush;
             }
 

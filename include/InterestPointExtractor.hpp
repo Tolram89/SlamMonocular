@@ -5,8 +5,12 @@
 class InterestPointExtractor {
 private:
 	cv::Ptr<cv::ORB> orb;
-public:
-	explicit InterestPointExtractor(int nfeatures);
-	bool extract(FrameData& frame);
+	const int gridCols;
+	const int gridRows;
+	const int maxPerCell;
 
+	void filterByGrid(std::vector<cv::KeyPoint>& keypoints, cv::Size imageSize);
+public:
+	explicit InterestPointExtractor(int nfeatures, int gridCols, int gridRows, int maxPerCell);
+	bool extract(FrameData& frame);
 };
