@@ -14,7 +14,6 @@ on:
 
 env:
   VCPKG_ROOT: ${{ github.workspace }}/vcpkg
-  VCPKG_COMMIT: 9818f30a97
   VCPKG_DEFAULT_BINARY_CACHE: ${{ github.workspace }}/.vcpkg-binary-cache
   VCPKG_DOWNLOADS: ${{ github.workspace }}/.vcpkg-downloads
   VCPKG_COMMIT: 9818f30a97
