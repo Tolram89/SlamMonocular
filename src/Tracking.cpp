@@ -37,6 +37,10 @@ bool Tracking::estimateMotion(DoubleFrameData& doubleFrameData)
 
 	if (pointsCurrent.size() < 30)
 		return false;
+
+	if (!isMotionValid(pointsPrevious, pointsCurrent))
+		return false;
+
 	cv::Mat mask;
 	cv::Mat E = cv::findEssentialMat(pointsPrevious,
 		pointsCurrent,
@@ -79,6 +83,11 @@ bool Tracking::isMotionValid(const std::vector<cv::Point2f>& pointsPrevious, con
 		float distance = cv::norm(pointsCurrent[i] - pointsPrevious[i]);
 		distances.push_back(distance);
 	}
+	auto mediane = distances.begin() + distances.size() / 2;
+	std::nth_element(distances.begin(), mediane,  distances.end());
+	if (*mediane > 2)
+		return true;
+	
 	return false;
 }
 

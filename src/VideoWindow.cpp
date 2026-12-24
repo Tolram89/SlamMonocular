@@ -9,7 +9,7 @@ VideoWindow::VideoWindow(const std::string& title)
 void VideoWindow::show(const FrameData& frame) const
 {
 	frame.image.copyTo(displayBuffer);
-	//cv::drawKeypoints(displayBuffer, frame.keypoints, displayBuffer);
+	cv::drawKeypoints(displayBuffer, frame.keypoints, displayBuffer);
 	std::string text = "[S/s] Start | [C/c] Calibrate | [Esc] Quit";
 	int font = cv::FONT_HERSHEY_PLAIN;
 	cv::Point position(20, 460);
