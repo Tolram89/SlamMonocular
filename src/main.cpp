@@ -6,6 +6,7 @@
 #include "../include/Calibration.hpp"
 #include "../include/Preprocessing.hpp"
 #include "../include/InterestPointExtractor.hpp"
+#include "../include/Tracking.hpp"
 
 #include <chrono>
 
@@ -52,12 +53,6 @@ int main() {
             pts.emplace_back(0.6f, y, 3.5f);
         }
 
-        // 5. Repère asymétrique à l'origine (0, 0, 2.0) pour vérifier les axes X, Y, Z
-        for (int i = 1; i <= 5; ++i) {
-            pts.emplace_back(i * 0.1f, 0.0f, 2.0f); // Branche X+ (vers la droite)
-            pts.emplace_back(0.0f, i * 0.1f, 2.0f); // Branche Y+ (vers le bas)
-            pts.emplace_back(0.0f, 0.0f, 2.0f + i * 0.1f); // Branche Z+ (vers le fond)
-        }
         constexpr float yaw = glm::radians(-35.0f);   // rotation autour de Y (OpenCV)
         constexpr float pitch = glm::radians(-30.0f);  // rotation autour de X (OpenCV)
 
@@ -88,18 +83,53 @@ int main() {
         auto lastFpsTime = clock::now();
         int frameCount = 0;
         double fps = 0.0;
+        FrameData previousFrame(1, cv::Mat::eye(3, 3, CV_64F), std::make_shared<Camera>(camera));
+        previousFrame.image.release();
 
+        Tracking tracking;
+        int resultEstimatePose = 0;
+        int echecEstimatePose = 0;
+        bool isEstimate = false;
         while (is_opened)
         {
+            int matches = 0;
             videoStream.read(frame);
             FrameData frameData(1, frame, std::make_shared<Camera>(camera));
-            userInterface.showMap(pts, poseCV);
-
             
             pre.undistort(frameData);
             interest.extract(frameData);
-            userInterface.showFrame(frameData);
+            if (!previousFrame.image.empty())
+            {
+                DoubleFrameData doubleFrameData(
+                    std::make_shared<FrameData>(previousFrame), 
+                    std::make_shared<FrameData>(frameData));
+                isEstimate = tracking.estimatePose(doubleFrameData);
+                if (isEstimate)
+                {
+                    resultEstimatePose++;
+                    echecEstimatePose = 0;
+                }
+                else
+                    echecEstimatePose++;
+                frameData.globalPose = doubleFrameData.current->globalPose;
 
+                for (const auto& match : doubleFrameData.matches)
+                {
+                    cv::line(frameData.image,
+                        doubleFrameData.previous->keypoints[match.queryIdx].pt,
+                        doubleFrameData.current->keypoints[match.trainIdx].pt,
+                        cv::Scalar(0, 255, 0));
+                }
+                matches = doubleFrameData.matches.size();
+
+            }
+            userInterface.showMap(pts, frameData.globalPose);
+            userInterface.showFrame(frameData);
+            if (isEstimate || previousFrame.image.empty() || echecEstimatePose > 30)
+            {
+                previousFrame = frameData;
+                echecEstimatePose = 0;
+            }
             ++frameCount;
             const auto now = clock::now();
             const double elapsedSec = std::chrono::duration<double>(now - lastFpsTime).count();
@@ -107,8 +137,11 @@ int main() {
                 fps = frameCount / elapsedSec;
                 frameCount = 0;
                 lastFpsTime = now;
-                std::cout << "\n" << frameData.keypoints.size() << "\n";
-                std::cout << "\rFPS: " << fps << std::flush;
+                std::cout << "\r\033[A\033[A\033[Akeypoints: " << frameData.keypoints.size() << "    \n"
+                    << "\rmatches: "<< matches << "     \n"
+                    << "\rresult estimate Pose: " << resultEstimatePose << "     \n"
+                    << "\rFPS: " << fps << "    " << std::flush;
+                resultEstimatePose = 0;
             }
 
             UserAction action = userInterface.pollAction();

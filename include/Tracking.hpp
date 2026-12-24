@@ -8,7 +8,7 @@ private:
 
 	void matchFeatures(DoubleFrameData& doubleFrameData);
 	bool estimateMotion(DoubleFrameData& doubleFrameData);
-	bool isMotionValid();
+	bool isMotionValid(const std::vector<cv::Point2f>& pointsPrevious, const std::vector<cv::Point2f>& pointsCurrent);
 public:
 	Tracking();
 	bool estimatePose(DoubleFrameData& doubleFrameData);
