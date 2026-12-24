@@ -43,3 +43,8 @@ gtest_discover_tests(preprocessing_tests)
 add_executable(interestPointExtractor_tests test_interestPointExtractor.cpp)
 target_link_libraries(interestPointExtractor_tests PRIVATE slam_core GTest::gtest_main)
 gtest_discover_tests(interestPointExtractor_tests)
+
+#test pour Tracking
+add_executable(tracking_tests test_tracking.cpp)
+target_link_libraries(tracking_tests PRIVATE slam_core GTest::gtest_main)
+gtest_discover_tests(tracking_tests)
