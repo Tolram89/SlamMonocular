@@ -104,7 +104,6 @@ TEST(TrackingTest, MovesPoseToTheRightWhenCameraMovesRight)
 	Tracking tracking;
 
 	ASSERT_TRUE(tracking.estimatePose(pair));
-	// Le pas est normalise puis multiplie par 0.05
 	EXPECT_NEAR(current->globalPose.at<double>(0, 3), 0.05, 0.005);
 	EXPECT_NEAR(current->globalPose.at<double>(1, 3), 0.0, 0.005);
 	EXPECT_NEAR(current->globalPose.at<double>(2, 3), 0.0, 0.005);
