@@ -3,12 +3,18 @@
 
 class Mapping {
 private:
-	static constexpr double kMinParallaxDeg = 1.0;
+	static constexpr double kMinParallaxDeg = 1.5;
 	static constexpr double kMaxReprojectionError = 2.0; // pixels
 	cv::Mat descriptors3D; 
 	static constexpr std::size_t kMinInitialPoints = 50;
 
 	std::vector<cv::Point3f> map3D;
+
+	static constexpr double kMaxKnownDistance = 50.0; // distance de Hamming
+
+	static void triangulate(const DoubleFrameData& pair,
+		std::vector<cv::Point3f>& points, cv::Mat& descriptors);
+	bool isAlreadyMapped(const cv::Mat& descriptor) const;
 
 	static cv::Matx34d computeProjection(const FrameData& frame);
 
@@ -23,6 +29,7 @@ private:
 public:
 	Mapping();
 
+	int expand(const DoubleFrameData& pair);
 	bool update(DoubleFrameData& doubleFrameData);
 
 	bool isInitialized() const;

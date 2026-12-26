@@ -14,16 +14,8 @@
 class Tracking {
 private:
     cv::Ptr<cv::DescriptorMatcher> matcher; ///< Descriptor matcher (BFMatcher with Hamming norm).
-
-    /**
-     * @brief Matches ORB descriptors between @c previous and @c current frames.
-     *
-     * Clears @c doubleFrameData.matches, performs k-NN matching (k = 2), and
-     * retains correspondences passing Lowe's ratio test (ratio = 0.70).
-     *
-     * @param doubleFrameData Frame pair containing input descriptors and receiving filtered matches.
-     */
-    void matchFeatures(DoubleFrameData& doubleFrameData);
+    int trackedCount = 0;
+  
 
     /**
      * @brief Estimates the relative pose (R, t) between matched frames.
@@ -58,6 +50,7 @@ public:
      */
     Tracking();
 
+    void matchFeatures(DoubleFrameData& doubleFrameData);
     /**
      * @brief Estimates and updates the global pose of the current frame.
      *
@@ -72,4 +65,6 @@ public:
 
     bool estimatePoseFromMap(FrameData& frame, const std::vector<cv::Point3f>& map,
         const cv::Mat& mapDescriptors);
+
+    int getTrackedCount() const;
 };

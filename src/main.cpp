@@ -44,7 +44,7 @@ int main() {
         Mapping mapping;
 
         cv::Mat lastPose = cv::Mat::eye(4, 4, CV_64F);
-
+        std::shared_ptr<const FrameData> keyFrame;
         while (is_opened)
         {
             int matches = 0;
@@ -59,6 +59,20 @@ int main() {
                 {
                     lastPose = frameData.globalPose.clone();
                     resultEstimatePose++;
+                    matches = tracking.getTrackedCount();
+                    if (matches < 250)
+                    {
+                        auto current = std::make_shared<FrameData>(frameData);
+                        DoubleFrameData keyPair(keyFrame, current);
+                        tracking.matchFeatures(keyPair);
+                        const int added = mapping.expand(keyPair);
+
+                        std::cout << "\nsuivis: " << matches << " | avec ref: " << keyPair.matches.size()
+                            << " | ajoutes: " << added << " | carte: " << mapping.getMap().size() << "\n\n\n\n";
+
+                        if (added >= 20 || keyPair.matches.size() < 100)
+                            keyFrame = current;
+                    }
                 }
                 else
                     frameData.globalPose = lastPose.clone();
@@ -73,7 +87,8 @@ int main() {
                 {
                     resultEstimatePose++;
                     echecEstimatePose = 0;
-                    mapping.update(doubleFrameData);
+                    if (mapping.update(doubleFrameData))
+                        keyFrame = doubleFrameData.current;
                 }
                 else
                     echecEstimatePose++;

@@ -172,5 +172,11 @@ bool Tracking::estimatePoseFromMap(FrameData& frame, const std::vector<cv::Point
 	// Nouvelle matrice : évite d'écraser une pose partagée entre deux FrameData
 	cv::Mat pose = worldToCamera.inv();
 	frame.globalPose = pose;
+	trackedCount = static_cast<int>(inliers.size());
 	return true;
+}
+
+int Tracking::getTrackedCount() const
+{
+	return trackedCount;
 }
