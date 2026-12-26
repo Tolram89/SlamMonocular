@@ -83,7 +83,7 @@ TEST(MappingTest, RejectsPointsWithoutParallax)
 {
 	auto camera = makeCalibratedCamera();
 	auto previous = makeFrame(0, camera, { 0.0, 0.0, 0.0 });
-	auto current = makeFrame(1, camera, { 0.2, 0.0, 0.0 });
+	auto current = makeFrame(1, camera, { 0.0, 0.0, 0.0 });
 
 	DoubleFrameData pair(previous, current);
 	Mapping mapping;
