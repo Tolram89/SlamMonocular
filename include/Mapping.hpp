@@ -1,5 +1,5 @@
 #pragma once
-#include "FrameData.hpp"
+#include "DoubleFrameData.hpp"
 
 class Mapping {
 private:
@@ -7,7 +7,7 @@ private:
 public:
 	Mapping();
 
-	bool update(FrameData& previous_frame, FrameData& current_frame);
+	bool update(DoubleFrameData& doubleFrameData);
 	const std::vector<cv::Point3f>& getMap() const;
 
 };

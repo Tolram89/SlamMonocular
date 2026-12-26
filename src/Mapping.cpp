@@ -5,7 +5,7 @@ Mapping::Mapping()
 	//TODO
 }
 
-bool Mapping::update(FrameData& previous_frame, FrameData& current_frame)
+bool Mapping::update(DoubleFrameData& doubleFrameData)
 {
 	//TODO
 	return false;

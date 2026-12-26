@@ -48,3 +48,8 @@ gtest_discover_tests(interestPointExtractor_tests)
 add_executable(tracking_tests test_tracking.cpp)
 target_link_libraries(tracking_tests PRIVATE slam_core GTest::gtest_main)
 gtest_discover_tests(tracking_tests)
+
+#test pour Mapping
+add_executable(mapping_tests test_mapping.cpp)
+target_link_libraries(mapping_tests PRIVATE slam_core GTest::gtest_main)
+gtest_discover_tests(mapping_tests)

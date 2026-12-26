@@ -108,3 +108,28 @@ TEST(TrackingTest, MovesPoseToTheRightWhenCameraMovesRight)
 	EXPECT_NEAR(current->globalPose.at<double>(1, 3), 0.0, 0.005);
 	EXPECT_NEAR(current->globalPose.at<double>(2, 3), 0.0, 0.005);
 }
+
+TEST(TrackingTest, RemovesOutlierMatches)
+{
+	auto camera = makeCalibratedCamera();
+	auto previous = makeFrame(0, camera, { 0.0, 0.0, 0.0 });
+	auto current = makeFrame(1, camera, { 0.3, 0.0, 0.0 });
+
+	for (int i = 0; i < 10; ++i)
+	{
+		current->keypoints[i].pt.y += 40;
+	}
+	DoubleFrameData pair(previous, current);
+	Tracking tracking;
+
+	EXPECT_TRUE(tracking.estimatePose(pair));
+
+	for (auto match : pair.matches)
+	{
+
+		EXPECT_GE(match.trainIdx, 10);
+
+	}
+	EXPECT_GE(pair.matches.size(), 85);
+
+}
