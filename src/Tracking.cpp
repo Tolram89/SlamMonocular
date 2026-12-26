@@ -61,6 +61,16 @@ bool Tracking::estimateMotion(DoubleFrameData& doubleFrameData)
 		1000.0,
 		mask);
 
+	std::vector<cv::DMatch> temporaryMatches;
+	for (std::size_t i = 0; i < doubleFrameData.matches.size(); ++i)
+	{
+		if (mask.at<uchar>(i) != 0)
+		{
+			temporaryMatches.push_back(doubleFrameData.matches.at(i));
+		}
+	}
+	doubleFrameData.matches = std::move(temporaryMatches);
+
 	if (inlierNumber < 30)
 		return false;
 
