@@ -83,6 +83,7 @@ bool Mapping::update(DoubleFrameData& doubleFrameData)
 			&& isReprojectionValid(point, projectionCurrent, cv::Point2d(pointsCurrent[c])))
 		{
 			map3D.emplace_back(point);
+			descriptors3D.push_back(current.descriptors.row(doubleFrameData.matches[c].trainIdx));
 		}
 	}
 
@@ -92,4 +93,9 @@ bool Mapping::update(DoubleFrameData& doubleFrameData)
 const std::vector<cv::Point3f>& Mapping::getMap() const
 {
 	return map3D;
+}
+
+const cv::Mat& Mapping::getDescriptors() const
+{
+	return descriptors3D;
 }

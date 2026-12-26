@@ -5,6 +5,7 @@ class Mapping {
 private:
 	static constexpr double kMinParallaxDeg = 1.0;
 	static constexpr double kMaxReprojectionError = 2.0; // pixels
+	cv::Mat descriptors3D; 
 
 	std::vector<cv::Point3f> map3D;
 
@@ -24,4 +25,5 @@ public:
 	bool update(DoubleFrameData& doubleFrameData);
 
 	const std::vector<cv::Point3f>& getMap() const;
+	const cv::Mat& getDescriptors() const;
 };
