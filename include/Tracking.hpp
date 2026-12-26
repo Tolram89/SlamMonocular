@@ -50,6 +50,8 @@ private:
     bool isMotionValid(const std::vector<cv::Point2f>& pointsPrevious,
         const std::vector<cv::Point2f>& pointsCurrent);
 
+    std::vector<cv::DMatch> matchDescriptors(const cv::Mat& query, const cv::Mat& train);
+
 public:
     /**
      * @brief Constructs a Tracking instance with a Hamming-distance Brute-Force matcher.
@@ -67,4 +69,7 @@ public:
      * @return @c true if pose estimation succeeded and @c current->globalPose was updated, @c false otherwise.
      */
     bool estimatePose(DoubleFrameData& doubleFrameData);
+
+    bool estimatePoseFromMap(FrameData& frame, const std::vector<cv::Point3f>& map,
+        const cv::Mat& mapDescriptors);
 };

@@ -42,6 +42,9 @@ int main() {
         int echecEstimatePose = 0;
         bool isEstimate = false;
         Mapping mapping;
+
+        cv::Mat lastPose = cv::Mat::eye(4, 4, CV_64F);
+
         while (is_opened)
         {
             int matches = 0;
@@ -50,7 +53,17 @@ int main() {
             
             pre.undistort(frameData);
             interest.extract(frameData);
-            if (!previousFrame.image.empty())
+            if (mapping.isInitialized())
+            {
+                if (tracking.estimatePoseFromMap(frameData, mapping.getMap(), mapping.getDescriptors()))
+                {
+                    lastPose = frameData.globalPose.clone();
+                    resultEstimatePose++;
+                }
+                else
+                    frameData.globalPose = lastPose.clone();
+            }
+            else if (!previousFrame.image.empty())
             {
                 DoubleFrameData doubleFrameData(
                     std::make_shared<FrameData>(previousFrame), 
@@ -65,6 +78,7 @@ int main() {
                 else
                     echecEstimatePose++;
                 frameData.globalPose = doubleFrameData.current->globalPose;
+                lastPose = frameData.globalPose.clone();
 
                 for (const auto& match : doubleFrameData.matches)
                 {
@@ -81,9 +95,7 @@ int main() {
             userInterface.showMap(mapping.getMap(), frameData.globalPose);
             userInterface.showFrame(frameData);
 
-            if (previousFrame.image.empty()
-                || (isEstimate && mapping.isInitialized())
-                || echecEstimatePose > 30)
+            if (!mapping.isInitialized() && (previousFrame.image.empty() || echecEstimatePose > 30))
             {
                 previousFrame = frameData;
                 echecEstimatePose = 0;

@@ -1,48 +1,10 @@
 #include "../include/Tracking.hpp"
+#include <opencv2/calib3d.hpp>
 
 void Tracking::matchFeatures(DoubleFrameData& doubleFrameData)
 {
-	doubleFrameData.matches.clear();
-	const cv::Mat& previousDesc = doubleFrameData.previous->descriptors;
-	const cv::Mat& currentDesc = doubleFrameData.current->descriptors;
-	if (previousDesc.empty() || currentDesc.empty())
-		return;
-
-	const float ratioThresh = 0.70f;
-	const auto passesRatioTest = [ratioThresh](const std::vector<cv::DMatch>& pair)
-		{
-			return pair.size() >= 2 && pair[0].distance < ratioThresh * pair[1].distance;
-		};
-
-	// Aller : previous -> current
-	std::vector<std::vector<cv::DMatch>> forwardMatches;
-	matcher->knnMatch(previousDesc, currentDesc, forwardMatches, 2);
-
-	std::vector<cv::DMatch> candidates;
-	cv::Mat candidateDesc; // ligne k = descripteur visé par candidates[k]
-	for (const auto& pair : forwardMatches)
-	{
-		if (passesRatioTest(pair))
-		{
-			candidates.push_back(pair[0]);
-			candidateDesc.push_back(currentDesc.row(pair[0].trainIdx));
-		}
-	}
-	if (candidates.empty())
-		return;
-
-	// Retour : candidats de current -> previous
-	std::vector<std::vector<cv::DMatch>> backwardMatches;
-	matcher->knnMatch(candidateDesc, previousDesc, backwardMatches, 2);
-
-	for (const auto& pair : backwardMatches)
-	{
-		if (!passesRatioTest(pair))
-			continue;
-		const cv::DMatch& candidate = candidates[pair[0].queryIdx];
-		if (pair[0].trainIdx == candidate.queryIdx)
-			doubleFrameData.matches.push_back(candidate);
-	}
+	doubleFrameData.matches = matchDescriptors(
+		doubleFrameData.previous->descriptors, doubleFrameData.current->descriptors);
 }
 
 bool Tracking::estimateMotion(DoubleFrameData& doubleFrameData)
@@ -121,6 +83,42 @@ bool Tracking::isMotionValid(const std::vector<cv::Point2f>& pointsPrevious, con
 	return false;
 }
 
+std::vector<cv::DMatch> Tracking::matchDescriptors(const cv::Mat& query, const cv::Mat& train)
+{
+	std::vector<cv::DMatch> result;
+	if (query.empty() || train.empty())
+		return result;
+
+	const auto passesRatioTest = [](const std::vector<cv::DMatch>& pair)
+		{
+			return pair.size() >= 2 && pair[0].distance < 0.70f * pair[1].distance;
+		};
+
+	std::vector<std::vector<cv::DMatch>> forward, backward;
+	matcher->knnMatch(query, train, forward, 2);
+
+	std::vector<cv::DMatch> candidates;
+	cv::Mat candidateDesc;
+	for (const auto& pair : forward)
+	{
+		if (passesRatioTest(pair))
+		{
+			candidates.push_back(pair[0]);
+			candidateDesc.push_back(train.row(pair[0].trainIdx));
+		}
+	}
+	if (candidates.empty())
+		return result;
+
+	matcher->knnMatch(candidateDesc, query, backward, 2);
+	for (const auto& pair : backward)
+	{
+		if (passesRatioTest(pair) && pair[0].trainIdx == candidates[pair[0].queryIdx].queryIdx)
+			result.push_back(candidates[pair[0].queryIdx]);
+	}
+	return result;
+}
+
 Tracking::Tracking()
 {
 	matcher = cv::BFMatcher::create(cv::NORM_HAMMING);
@@ -137,5 +135,42 @@ bool Tracking::estimatePose(DoubleFrameData& doubleFrameData)
 
 	doubleFrameData.current->globalPose = doubleFrameData.previous->globalPose * doubleFrameData.relativePose.inv();
 
+	return true;
+}
+
+bool Tracking::estimatePoseFromMap(FrameData& frame, const std::vector<cv::Point3f>& map, const cv::Mat& mapDescriptors)
+{
+	if (!frame.camera->isCalibrated())
+		return false;
+
+	const auto matches = matchDescriptors(mapDescriptors, frame.descriptors);
+	if (matches.size() < 30)
+		return false;
+
+	std::vector<cv::Point3f> points3D;
+	std::vector<cv::Point2f> points2D;
+	for (const auto& match : matches)
+	{
+		points3D.push_back(map[match.queryIdx]);
+		points2D.push_back(frame.keypoints[match.trainIdx].pt);
+	}
+
+	cv::Mat rvec, tvec;
+	std::vector<int> inliers;
+	const bool found = cv::solvePnPRansac(points3D, points2D,
+		frame.camera->getCameraMatrix(), cv::noArray(), // image déjà corrigée
+		rvec, tvec, false, 100, 2.0f, 0.99, inliers);
+	if (!found || inliers.size() < 30)
+		return false;
+
+	cv::Mat R;
+	cv::Rodrigues(rvec, R);
+	cv::Mat worldToCamera = cv::Mat::eye(4, 4, CV_64F);
+	R.copyTo(worldToCamera(cv::Rect(0, 0, 3, 3)));
+	tvec.copyTo(worldToCamera(cv::Rect(3, 0, 1, 3)));
+
+	// Nouvelle matrice : évite d'écraser une pose partagée entre deux FrameData
+	cv::Mat pose = worldToCamera.inv();
+	frame.globalPose = pose;
 	return true;
 }
