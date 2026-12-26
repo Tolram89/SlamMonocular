@@ -162,3 +162,32 @@ TEST(TrackingTest, KeepsOnlyOneMatchPerCurrentKeypoint)
 	EXPECT_GE(pair.matches.size(), 90);
 
 }
+
+TEST(TrackingTest, FindsPoseFromMap)
+{
+	auto camera = makeCalibratedCamera();
+	std::vector<cv::Point3f> map;
+	for (const auto& point : makeScene())
+		map.emplace_back(point);
+	auto frame = makeFrame(1, camera, { 0.3, 0.0, 0.0 });
+	Tracking tracking;
+
+	ASSERT_TRUE(tracking.estimatePoseFromMap(*frame, map, makeDescriptors()));
+	EXPECT_NEAR(frame->globalPose.at<double>(0, 3), 0.3, 0.005);
+	EXPECT_NEAR(frame->globalPose.at<double>(1, 3), 0.0, 0.005);
+	EXPECT_NEAR(frame->globalPose.at<double>(2, 3), 0.0, 0.005);
+}
+
+TEST(TrackingTest, DoesNotFindPoseWithTooFewMapPoints)
+{
+	auto camera = makeCalibratedCamera();
+	std::vector<cv::Point3f> map;
+	for (const auto& point : makeScene())
+		map.emplace_back(point);
+	map.resize(20);
+	auto frame = makeFrame(1, camera, { 0.3, 0.0, 0.0 });
+	Tracking tracking;
+
+	EXPECT_FALSE(tracking.estimatePoseFromMap(*frame, map, makeDescriptors().rowRange(0, 20)));
+	EXPECT_DOUBLE_EQ(cv::norm(frame->globalPose, cv::Mat::eye(4, 4, CV_64F), cv::NORM_INF), 0.0);
+}
