@@ -6,6 +6,7 @@ private:
 	static constexpr double kMinParallaxDeg = 1.0;
 	static constexpr double kMaxReprojectionError = 2.0; // pixels
 	cv::Mat descriptors3D; 
+	static constexpr std::size_t kMinInitialPoints = 50;
 
 	std::vector<cv::Point3f> map3D;
 
@@ -23,6 +24,8 @@ public:
 	Mapping();
 
 	bool update(DoubleFrameData& doubleFrameData);
+
+	bool isInitialized() const;
 
 	const std::vector<cv::Point3f>& getMap() const;
 	const cv::Mat& getDescriptors() const;

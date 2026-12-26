@@ -43,7 +43,7 @@ bool Mapping::isReprojectionValid(const cv::Point3d& point,
 
 bool Mapping::update(DoubleFrameData& doubleFrameData)
 {
-	if (doubleFrameData.matches.empty())
+	if (isInitialized() || doubleFrameData.matches.empty())
 		return false;
 
 	const FrameData& previous = *doubleFrameData.previous;
@@ -66,7 +66,8 @@ bool Mapping::update(DoubleFrameData& doubleFrameData)
 	cv::triangulatePoints(projectionPrevious, projectionCurrent,
 		pointsPrevious, pointsCurrent, points4D);
 
-	const std::size_t sizeBefore = map3D.size();
+	std::vector<cv::Point3f> points;
+	cv::Mat descriptors;
 	for (int c = 0; c < points4D.cols; ++c)
 	{
 		const float w = points4D.at<float>(3, c);
@@ -82,12 +83,22 @@ bool Mapping::update(DoubleFrameData& doubleFrameData)
 			&& isReprojectionValid(point, projectionPrevious, cv::Point2d(pointsPrevious[c]))
 			&& isReprojectionValid(point, projectionCurrent, cv::Point2d(pointsCurrent[c])))
 		{
-			map3D.emplace_back(point);
-			descriptors3D.push_back(current.descriptors.row(doubleFrameData.matches[c].trainIdx));
+			points.emplace_back(point);
+			descriptors.push_back(current.descriptors.row(doubleFrameData.matches[c].trainIdx));
 		}
 	}
 
-	return map3D.size() > sizeBefore;
+	if (points.size() < kMinInitialPoints)
+		return false;
+
+	map3D = std::move(points);
+	descriptors3D = descriptors;
+	return true;
+}
+
+bool Mapping::isInitialized() const
+{
+	return !map3D.empty();
 }
 
 const std::vector<cv::Point3f>& Mapping::getMap() const
