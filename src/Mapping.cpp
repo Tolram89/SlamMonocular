@@ -3,75 +3,90 @@
 Mapping::Mapping()
 {}
 
+cv::Matx34d Mapping::computeProjection(const FrameData& frame)
+{
+	const cv::Mat worldToCamera = frame.globalPose.inv();
+	const cv::Mat projection = frame.camera->getCameraMatrix() * worldToCamera.rowRange(0, 3);
+	const cv::Matx34d result = projection;
+	return result;
+}
+
+cv::Point3d Mapping::cameraCenter(const FrameData& frame)
+{
+	return { frame.globalPose.at<double>(0, 3),
+		frame.globalPose.at<double>(1, 3),
+		frame.globalPose.at<double>(2, 3) };
+}
+
+bool Mapping::hasEnoughParallax(const cv::Point3d& point,
+	const cv::Point3d& center1, const cv::Point3d& center2)
+{
+	const cv::Point3d ray1 = point - center1;
+	const cv::Point3d ray2 = point - center2;
+	const double norms = cv::norm(ray1) * cv::norm(ray2);
+	if (norms < 1e-12)
+		return false;
+
+	return ray1.dot(ray2) / norms < std::cos(kMinParallaxDeg * CV_PI / 180.0);
+}
+
+bool Mapping::isReprojectionValid(const cv::Point3d& point,
+	const cv::Matx34d& projection, const cv::Point2d& pixel)
+{
+	const cv::Vec3d projected = projection * cv::Vec4d(point.x, point.y, point.z, 1.0);
+	if (projected[2] <= 0.0)
+		return false;
+
+	const cv::Point2d reprojected(projected[0] / projected[2], projected[1] / projected[2]);
+	return cv::norm(reprojected - pixel) <= kMaxReprojectionError;
+}
+
 bool Mapping::update(DoubleFrameData& doubleFrameData)
 {
 	if (doubleFrameData.matches.empty())
 		return false;
-	bool newPoint = false;
+
+	const FrameData& previous = *doubleFrameData.previous;
+	const FrameData& current = *doubleFrameData.current;
+
 	std::vector<cv::Point2f> pointsPrevious;
 	std::vector<cv::Point2f> pointsCurrent;
 	for (const auto& match : doubleFrameData.matches)
 	{
-		pointsPrevious.push_back(doubleFrameData.previous->keypoints[match.queryIdx].pt);
-		pointsCurrent.push_back(doubleFrameData.current->keypoints[match.trainIdx].pt);
+		pointsPrevious.push_back(previous.keypoints[match.queryIdx].pt);
+		pointsCurrent.push_back(current.keypoints[match.trainIdx].pt);
 	}
 
-	cv::Mat projection1 = doubleFrameData.previous->camera->getCameraMatrix() * cv::Mat(doubleFrameData.previous->globalPose.inv()).rowRange(0, 3);
-	cv::Mat projection2 = doubleFrameData.current->camera->getCameraMatrix() * cv::Mat(doubleFrameData.current->globalPose.inv()).rowRange(0, 3);
+	const cv::Matx34d projectionPrevious = computeProjection(previous);
+	const cv::Matx34d projectionCurrent = computeProjection(current);
+	const cv::Point3d centerPrevious = cameraCenter(previous);
+	const cv::Point3d centerCurrent = cameraCenter(current);
+
 	cv::Mat points4D;
-	cv::triangulatePoints(projection1, projection2, pointsPrevious, pointsCurrent, points4D);
+	cv::triangulatePoints(projectionPrevious, projectionCurrent,
+		pointsPrevious, pointsCurrent, points4D);
 
-	const float* row0 = points4D.ptr<float>(0);
-	const float* row1 = points4D.ptr<float>(1);
-	const float* row2 = points4D.ptr<float>(2);
-	const float* row3 = points4D.ptr<float>(3);
-
-	const cv::Mat& posePrev = doubleFrameData.previous->globalPose;
-	cv::Point3f camCenterPrev(
-		posePrev.at<double>(0, 3),
-		posePrev.at<double>(1, 3),
-		posePrev.at<double>(2, 3)
-	);
-	const cv::Mat& poseCur = doubleFrameData.current->globalPose;
-	cv::Point3f camCenterCur(
-		poseCur.at<double>(0, 3),
-		poseCur.at<double>(1, 3),
-		poseCur.at<double>(2, 3)
-	);
-	for (int c = 0; c < points4D.cols; ++c) {
-		float x = row0[c];
-		float y = row1[c];
-		float z = row2[c];
-		float w = row3[c];
+	const std::size_t sizeBefore = map3D.size();
+	for (int c = 0; c < points4D.cols; ++c)
+	{
+		const float w = points4D.at<float>(3, c);
 		if (std::abs(w) < 1e-6f)
 			continue;
-		
-		cv::Point3f candidate(x / w, y / w, z / w);
-		cv::Vec3f rayPrevious = candidate - camCenterPrev;
-		cv::Vec3f rayCurrent = candidate - camCenterCur;
 
-		float dotProduct = rayPrevious.dot(rayCurrent);
-		float normPrev = cv::norm(rayPrevious);
-		float normCurr = cv::norm(rayCurrent);
+		const cv::Point3d point(
+			points4D.at<float>(0, c) / w,
+			points4D.at<float>(1, c) / w,
+			points4D.at<float>(2, c) / w);
 
-		if (normPrev < 1e-6f || normCurr < 1e-6f) {
-			continue;
-		}
-
-
-		float cosTheta = dotProduct / (normPrev * normCurr);
-		cosTheta = std::clamp(cosTheta, -1.0f, 1.0f);
-
-		float angleRad = std::acos(cosTheta);
-		float angleDeg = angleRad * (180.0f / static_cast<float>(CV_PI));
-		if (angleDeg > 1)
+		if (hasEnoughParallax(point, centerPrevious, centerCurrent)
+			&& isReprojectionValid(point, projectionPrevious, cv::Point2d(pointsPrevious[c]))
+			&& isReprojectionValid(point, projectionCurrent, cv::Point2d(pointsCurrent[c])))
 		{
-			map3D.push_back(candidate);
-			newPoint = true;
+			map3D.emplace_back(point);
 		}
 	}
-	
-	return newPoint;
+
+	return map3D.size() > sizeBefore;
 }
 
 const std::vector<cv::Point3f>& Mapping::getMap() const
