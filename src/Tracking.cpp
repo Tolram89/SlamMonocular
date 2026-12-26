@@ -3,41 +3,46 @@
 void Tracking::matchFeatures(DoubleFrameData& doubleFrameData)
 {
 	doubleFrameData.matches.clear();
-	if (doubleFrameData.previous->descriptors.empty() || doubleFrameData.current->descriptors.empty())
+	const cv::Mat& previousDesc = doubleFrameData.previous->descriptors;
+	const cv::Mat& currentDesc = doubleFrameData.current->descriptors;
+	if (previousDesc.empty() || currentDesc.empty())
 		return;
 
-	std::vector<std::vector<cv::DMatch>> knnMatches12, knnMatches21;
-
-	matcher->knnMatch(
-		doubleFrameData.previous->descriptors,
-		doubleFrameData.current->descriptors,
-		knnMatches12,
-		2);
-	matcher->knnMatch(
-		doubleFrameData.current->descriptors,
-		doubleFrameData.previous->descriptors,
-		knnMatches21,
-		2);
-	std::vector<int> crossTab(doubleFrameData.current->descriptors.rows, -1);
-
 	const float ratioThresh = 0.70f;
-	for (const auto& matchPair : knnMatches21)
-	{
-		if (matchPair.size() >= 2 && matchPair[0].distance < ratioThresh * matchPair[1].distance)
+	const auto passesRatioTest = [ratioThresh](const std::vector<cv::DMatch>& pair)
 		{
-			crossTab.at(matchPair[0].queryIdx) = matchPair[0].trainIdx;
-		}
-	}
-	for (const auto& matchPair : knnMatches12)
-	{
-		if (matchPair.size() >= 2 
-			&& matchPair[0].distance < ratioThresh * matchPair[1].distance 
-			&& crossTab[matchPair[0].trainIdx] == matchPair[0].queryIdx)
-		{
-			doubleFrameData.matches.push_back(matchPair[0]);
-		}
-	}
+			return pair.size() >= 2 && pair[0].distance < ratioThresh * pair[1].distance;
+		};
 
+	// Aller : previous -> current
+	std::vector<std::vector<cv::DMatch>> forwardMatches;
+	matcher->knnMatch(previousDesc, currentDesc, forwardMatches, 2);
+
+	std::vector<cv::DMatch> candidates;
+	cv::Mat candidateDesc; // ligne k = descripteur visé par candidates[k]
+	for (const auto& pair : forwardMatches)
+	{
+		if (passesRatioTest(pair))
+		{
+			candidates.push_back(pair[0]);
+			candidateDesc.push_back(currentDesc.row(pair[0].trainIdx));
+		}
+	}
+	if (candidates.empty())
+		return;
+
+	// Retour : candidats de current -> previous
+	std::vector<std::vector<cv::DMatch>> backwardMatches;
+	matcher->knnMatch(candidateDesc, previousDesc, backwardMatches, 2);
+
+	for (const auto& pair : backwardMatches)
+	{
+		if (!passesRatioTest(pair))
+			continue;
+		const cv::DMatch& candidate = candidates[pair[0].queryIdx];
+		if (pair[0].trainIdx == candidate.queryIdx)
+			doubleFrameData.matches.push_back(candidate);
+	}
 }
 
 bool Tracking::estimateMotion(DoubleFrameData& doubleFrameData)
