@@ -94,3 +94,24 @@ TEST(MappingTest, RejectsPointsWithoutParallax)
 	EXPECT_FALSE(mapping.update(pair));
 	EXPECT_TRUE(mapping.getMap().empty());
 }
+
+TEST(MappingTest, RejectsPointsWithLargeReprojectionError)
+{
+
+	auto camera = makeCalibratedCamera();
+	auto previous = makeFrame(0, camera, { 0.0, 0.0, 0.0 });
+	auto current = makeFrame(1, camera, { 0.3, 0.0, 0.0 });
+	for (int i = 0; i < 10; ++i)
+	{
+		current->keypoints[i].pt.y += 40;
+	}
+	DoubleFrameData pair(previous, current);
+	Mapping mapping;
+	current->globalPose.at<double>(0, 3) = 0.3;
+	for (int i = 0; i < kPointCount; ++i)
+	{
+		pair.matches.emplace_back(i, i, 0.0f); // queryIdx, trainIdx, distance
+	}
+	EXPECT_TRUE(mapping.update(pair));
+	EXPECT_EQ(mapping.getMap().size(), kPointCount - 10);
+}
