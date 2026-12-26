@@ -146,3 +146,38 @@ TEST(MappingTest, StoresOneDescriptorPerPoint)
 		EXPECT_EQ(cv::norm(descriptors.row(i), current->descriptors.row(i + 10), cv::NORM_HAMMING), 0.0);
 	}
 }
+
+TEST(MappingTest, DoesNotInitializeWithTooFewPoints)
+{
+	auto camera = makeCalibratedCamera();
+	auto previous = makeFrame(0, camera, { 0.0, 0.0, 0.0 });
+	auto current = makeFrame(1, camera, { 0.3, 0.0, 0.0 });
+	current->globalPose.at<double>(0, 3) = 0.3;
+
+	DoubleFrameData pair(previous, current);
+	for (int i = 0; i < 30; ++i)
+		pair.matches.emplace_back(i, i, 0.0f);
+
+	Mapping mapping;
+	EXPECT_FALSE(mapping.update(pair));
+	EXPECT_TRUE(mapping.getMap().empty());
+	EXPECT_TRUE(mapping.getDescriptors().empty());
+}
+
+TEST(MappingTest, InitializesOnlyOnce)
+{
+	auto camera = makeCalibratedCamera();
+	auto previous = makeFrame(0, camera, { 0.0, 0.0, 0.0 });
+	auto current = makeFrame(1, camera, { 0.3, 0.0, 0.0 });
+	current->globalPose.at<double>(0, 3) = 0.3;
+
+	DoubleFrameData pair(previous, current);
+	for (int i = 0; i < kPointCount; ++i)
+		pair.matches.emplace_back(i, i, 0.0f);
+
+	Mapping mapping;
+	ASSERT_TRUE(mapping.update(pair));
+	EXPECT_FALSE(mapping.update(pair));
+	EXPECT_EQ(mapping.getMap().size(), kPointCount);
+	EXPECT_EQ(mapping.getDescriptors().rows, kPointCount);
+}
