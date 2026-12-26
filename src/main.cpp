@@ -80,11 +80,15 @@ int main() {
             
             userInterface.showMap(mapping.getMap(), frameData.globalPose);
             userInterface.showFrame(frameData);
-            if (isEstimate || previousFrame.image.empty() || echecEstimatePose > 30)
+
+            if (previousFrame.image.empty()
+                || (isEstimate && mapping.isInitialized())
+                || echecEstimatePose > 30)
             {
                 previousFrame = frameData;
                 echecEstimatePose = 0;
             }
+
             ++frameCount;
             const auto now = clock::now();
             const double elapsedSec = std::chrono::duration<double>(now - lastFpsTime).count();
