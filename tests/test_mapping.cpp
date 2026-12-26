@@ -87,7 +87,6 @@ TEST(MappingTest, RejectsPointsWithoutParallax)
 
 	DoubleFrameData pair(previous, current);
 	Mapping mapping;
-	current->globalPose.at<double>(0, 3) = 0.3;
 	for (int i = 0; i < kPointCount; ++i)
 	{
 		pair.matches.emplace_back(i, i, 0.0f); // queryIdx, trainIdx, distance
