@@ -181,3 +181,40 @@ TEST(MappingTest, InitializesOnlyOnce)
 	EXPECT_EQ(mapping.getMap().size(), kPointCount);
 	EXPECT_EQ(mapping.getDescriptors().rows, kPointCount);
 }
+
+TEST(MappingTest, ExpandAddsOnlyNewPoints)
+{
+	auto camera = makeCalibratedCamera();
+	auto first = makeFrame(0, camera, { 0.0, 0.0, 0.0 });
+	auto second = makeFrame(1, camera, { 0.3, 0.0, 0.0 });
+	auto third = makeFrame(2, camera, { 0.6, 0.0, 0.0 });
+	second->globalPose.at<double>(0, 3) = 0.3;
+	third->globalPose.at<double>(0, 3) = 0.6;
+
+	DoubleFrameData initPair(first, second);
+	for (int i = 0; i < 60; ++i)
+		initPair.matches.emplace_back(i, i, 0.0f);
+	DoubleFrameData nextPair(second, third);
+	for (int i = 0; i < kPointCount; ++i)
+		nextPair.matches.emplace_back(i, i, 0.0f);
+
+	Mapping mapping;
+	ASSERT_TRUE(mapping.update(initPair));
+	EXPECT_EQ(mapping.expand(nextPair), 40);
+	ASSERT_EQ(mapping.getMap().size(), kPointCount);
+	EXPECT_EQ(mapping.getDescriptors().rows, kPointCount);
+
+	const auto scene = makeScene();
+	for (int i = 60; i < kPointCount; ++i)
+		EXPECT_LT(cv::norm(mapping.getMap()[i] - cv::Point3f(scene[i])), 0.005);
+}
+
+TEST(MappingTest, ExpandDoesNothingBeforeInitialization)
+{
+	auto camera = makeCalibratedCamera();
+	DoubleFrameData pair(makeFrame(0, camera, { 0.0, 0.0, 0.0 }),
+		makeFrame(1, camera, { 0.3, 0.0, 0.0 }));
+	Mapping mapping;
+	EXPECT_EQ(mapping.expand(pair), 0);
+	EXPECT_TRUE(mapping.getMap().empty());
+}
