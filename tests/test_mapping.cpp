@@ -92,5 +92,5 @@ TEST(MappingTest, RejectsPointsWithoutParallax)
 		pair.matches.emplace_back(i, i, 0.0f); // queryIdx, trainIdx, distance
 	}
 	EXPECT_FALSE(mapping.update(pair));
-	EXPECT_EQ(mapping.getMap().size(), 0);
+	EXPECT_TRUE(mapping.getMap().empty());
 }
