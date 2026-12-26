@@ -130,6 +130,35 @@ TEST(TrackingTest, RemovesOutlierMatches)
 		EXPECT_GE(match.trainIdx, 10);
 
 	}
-	EXPECT_GE(pair.matches.size(), 85);
+	EXPECT_GE(pair.matches.size(), 90);
+
+}
+
+TEST(TrackingTest, KeepsOnlyOneMatchPerCurrentKeypoint)
+{
+	auto camera = makeCalibratedCamera();
+	auto previous = makeFrame(0, camera, { 0.0, 0.0, 0.0 });
+	auto current = makeFrame(1, camera, { 0.0, 0.0, 0.0 }); //same position so ransac is not launched
+
+	cv::Mat line0 = previous->descriptors.row(0); // Vue sans copie de la ligne 0
+
+	for (int r = 1; r <= 9; ++r)
+	{
+		line0.copyTo(previous->descriptors.row(r));
+	}
+
+	DoubleFrameData pair(previous, current);
+	Tracking tracking;
+
+	EXPECT_FALSE(tracking.estimatePose(pair));
+	
+	std::vector<bool> alreadySeen(current->keypoints.size(), 0);
+	
+	for (auto match : pair.matches)
+	{
+		EXPECT_FALSE(alreadySeen.at(match.trainIdx));
+		alreadySeen.at(match.trainIdx) = 1;
+	}
+	EXPECT_GE(pair.matches.size(), 90);
 
 }

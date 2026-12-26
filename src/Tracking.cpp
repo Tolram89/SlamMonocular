@@ -6,18 +6,33 @@ void Tracking::matchFeatures(DoubleFrameData& doubleFrameData)
 	if (doubleFrameData.previous->descriptors.empty() || doubleFrameData.current->descriptors.empty())
 		return;
 
-	std::vector<std::vector<cv::DMatch>> knnMatches;
+	std::vector<std::vector<cv::DMatch>> knnMatches12, knnMatches21;
 
 	matcher->knnMatch(
 		doubleFrameData.previous->descriptors,
 		doubleFrameData.current->descriptors,
-		knnMatches,
+		knnMatches12,
 		2);
-	const float ratioThresh = 0.70f;
+	matcher->knnMatch(
+		doubleFrameData.current->descriptors,
+		doubleFrameData.previous->descriptors,
+		knnMatches21,
+		2);
+	std::vector<int> crossTab(doubleFrameData.current->descriptors.rows, -1);
 
-	for (const auto& matchPair : knnMatches)
+	const float ratioThresh = 0.70f;
+	for (const auto& matchPair : knnMatches21)
 	{
 		if (matchPair.size() >= 2 && matchPair[0].distance < ratioThresh * matchPair[1].distance)
+		{
+			crossTab.at(matchPair[0].queryIdx) = matchPair[0].trainIdx;
+		}
+	}
+	for (const auto& matchPair : knnMatches12)
+	{
+		if (matchPair.size() >= 2 
+			&& matchPair[0].distance < ratioThresh * matchPair[1].distance 
+			&& crossTab[matchPair[0].trainIdx] == matchPair[0].queryIdx)
 		{
 			doubleFrameData.matches.push_back(matchPair[0]);
 		}
