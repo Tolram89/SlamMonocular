@@ -115,3 +115,34 @@ TEST(MappingTest, RejectsPointsWithLargeReprojectionError)
 	EXPECT_TRUE(mapping.update(pair));
 	EXPECT_EQ(mapping.getMap().size(), kPointCount - 10);
 }
+
+TEST(MappingTest, StoresOneDescriptorPerPoint)
+{
+	auto camera = makeCalibratedCamera();
+	auto previous = makeFrame(0, camera, { 0.0, 0.0, 0.0 });
+	auto current = makeFrame(1, camera, { 0.3, 0.0, 0.0 });
+	current->globalPose.at<double>(0, 3) = 0.3;
+
+	for (int i = 0; i < 10; ++i)
+	{
+		current->keypoints[i].pt.y += 40;
+	}
+
+	DoubleFrameData pair(previous, current);
+	for (int i = 0; i < kPointCount; ++i)
+	{
+		pair.matches.emplace_back(i, i, 0.0f);
+	}
+
+	Mapping mapping;
+	ASSERT_TRUE(mapping.update(pair));
+
+	const cv::Mat& descriptors = mapping.getDescriptors();
+	ASSERT_EQ(mapping.getMap().size(), kPointCount - 10);
+	ASSERT_EQ(descriptors.rows, kPointCount - 10);
+
+	for (int i = 0; i < descriptors.rows; ++i)
+	{
+		EXPECT_EQ(cv::norm(descriptors.row(i), current->descriptors.row(i + 10), cv::NORM_HAMMING), 0.0);
+	}
+}
