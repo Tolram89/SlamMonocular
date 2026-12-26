@@ -7,6 +7,7 @@
 #include "../include/Preprocessing.hpp"
 #include "../include/InterestPointExtractor.hpp"
 #include "../include/Tracking.hpp"
+#include "../include/Mapping.hpp"
 
 #include <chrono>
 
@@ -90,6 +91,7 @@ int main() {
         int resultEstimatePose = 0;
         int echecEstimatePose = 0;
         bool isEstimate = false;
+        Mapping mapping;
         while (is_opened)
         {
             int matches = 0;
@@ -121,9 +123,11 @@ int main() {
                         cv::Scalar(0, 255, 0));
                 }
                 matches = doubleFrameData.matches.size();
+                mapping.update(doubleFrameData);
 
             }
-            userInterface.showMap(pts, frameData.globalPose);
+            
+            userInterface.showMap(mapping.getMap(), frameData.globalPose);
             userInterface.showFrame(frameData);
             if (isEstimate || previousFrame.image.empty() || echecEstimatePose > 30)
             {

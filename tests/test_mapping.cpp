@@ -78,3 +78,20 @@ TEST(MappingTest, MappingIsOkay)
 		EXPECT_LT( cv::norm(map[i] -  cv::Point3f(scene[i])),0.005);
 	}
 }
+
+TEST(MappingTest, RejectsPointsWithoutParallax)
+{
+	auto camera = makeCalibratedCamera();
+	auto previous = makeFrame(0, camera, { 0.0, 0.0, 0.0 });
+	auto current = makeFrame(1, camera, { 0.2, 0.0, 0.0 });
+
+	DoubleFrameData pair(previous, current);
+	Mapping mapping;
+	current->globalPose.at<double>(0, 3) = 0.3;
+	for (int i = 0; i < kPointCount; ++i)
+	{
+		pair.matches.emplace_back(i, i, 0.0f); // queryIdx, trainIdx, distance
+	}
+	EXPECT_FALSE(mapping.update(pair));
+	EXPECT_EQ(mapping.getMap().size(), 0);
+}
