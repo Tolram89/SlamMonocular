@@ -19,9 +19,10 @@ int main() {
         std::vector<cv::Point3f> pts;
 
         cv::Mat frame;
-        VideoStream videoStream(0);
-        Camera camera;
         const std::filesystem::path configDir{ SLAM_CONFIG_DIR };
+        const std::filesystem::path videoPath = configDir / "freiburg1_xyz.mp4";
+        VideoStream videoStream(videoPath.string());
+        Camera camera;
         const std::filesystem::path calibPath = configDir / "calibration.yaml";
         if(camera.loadIntrinsics(calibPath.string()))
             std::cout << "calibré";
@@ -169,7 +170,15 @@ int main() {
 
             }
         }
-        userInterface.close();
+        while(true)
+        {
+            UserAction action = userInterface.pollAction();
+            if (action == UserAction::QUIT)
+            {
+                userInterface.close();
+                break;
+            }
+        }
     }
     catch (const std::exception& e)
     {
