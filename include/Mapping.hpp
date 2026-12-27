@@ -1,19 +1,29 @@
 #pragma once
 #include "DoubleFrameData.hpp"
+#include <unordered_set>
+
 
 class Mapping {
 private:
-	double kMinParallaxDeg = 1.0;
+	double kMinParallaxDeg = 3.0;
 	double kMaxReprojectionError = 2.0;
-	cv::Mat descriptors3D; 
+	cv::Mat descriptors3D;
 	std::size_t kMinInitialPoints = 100;
 
 	std::vector<cv::Point3f> map3D;
 
 	double kMaxKnownDistance = 50.0; // distance de Hamming
+	struct PointStats { int visible = 0; int found = 0; };
+	std::vector<PointStats> stats;
+	static constexpr int kProbationViews = 10;
+	static constexpr int kMinFound = 3;
+
+	std::vector<cv::Vec3b> colors3D; // RGB
 
 	void triangulate(const DoubleFrameData& pair,
-		std::vector<cv::Point3f>& points, cv::Mat& descriptors);
+		std::vector<cv::Point3f>& points, cv::Mat& descriptors,
+		std::vector<cv::Vec3b>& colors);
+
 	bool isAlreadyMapped(const cv::Mat& descriptor) const;
 
 	cv::Matx34d computeProjection(const FrameData& frame);
@@ -29,11 +39,15 @@ private:
 public:
 	Mapping();
 
-	int expand(const DoubleFrameData& pair);
+	int expand(const DoubleFrameData& pair, const std::unordered_set<int>& alreadyTrackedIndices = {});
+
 	bool update(DoubleFrameData& doubleFrameData);
 
 	bool isInitialized() const;
 
+	int cull(const FrameData& frame, const std::vector<int>& inlierMapIndices);
 	const std::vector<cv::Point3f>& getMap() const;
 	const cv::Mat& getDescriptors() const;
+
+	const std::vector<cv::Vec3b>& getColors() const;
 };

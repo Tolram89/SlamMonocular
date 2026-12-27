@@ -1,5 +1,6 @@
 #pragma once
 #include <opencv2/features2d.hpp>
+#include <unordered_set>
 #include "DoubleFrameData.hpp"
 
 /**
@@ -15,7 +16,11 @@ class Tracking {
 private:
     cv::Ptr<cv::DescriptorMatcher> matcher; ///< Descriptor matcher (BFMatcher with Hamming norm).
     int trackedCount = 0;
-  
+
+    std::unordered_set<int> trackedKeypointIndices;
+
+    std::vector<int> trackedMapIndices;
+
     static constexpr float kSearchRadius = 30.0f; // pixels
     static constexpr float kMaxHamming = 64.0f;
 
@@ -72,5 +77,7 @@ public:
     bool estimatePoseFromMap(FrameData& frame, const std::vector<cv::Point3f>& map,
         const cv::Mat& mapDescriptors);
 
+    const std::unordered_set<int>& getTrackedKeypointIndices() const;
     int getTrackedCount() const;
+    const std::vector<int>& getTrackedMapIndices() const;
 };

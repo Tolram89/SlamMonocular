@@ -25,7 +25,7 @@ int main() {
         Camera camera;
         const std::filesystem::path calibPath = configDir / "calibration.yaml";
         if(camera.loadIntrinsics(calibPath.string()))
-            std::cout << "calibré";
+            std::cout << "calibre";
         bool is_opened = true;
 
         Preprocessing pre(camera, videoStream.getFrameSize());
@@ -46,10 +46,19 @@ int main() {
 
         cv::Mat lastPose = cv::Mat::eye(4, 4, CV_64F);
         std::shared_ptr<const FrameData> keyFrame;
+
+        int frameIndex = 0;
+        int previousFrameIndex = 0;
+        for (int i = 0; i < 217; ++i)
+            videoStream.read(frame);
+        frameIndex = 217;
         while (is_opened)
         {
             int matches = 0;
             videoStream.read(frame);
+            if (frame.empty())
+                break;
+            ++frameIndex;
             FrameData frameData(1, frame, std::make_shared<Camera>(camera));
             
             pre.undistort(frameData);
@@ -63,21 +72,23 @@ int main() {
                     lastPose = frameData.globalPose.clone();
                     resultEstimatePose++;
                     matches = tracking.getTrackedCount();
-                    if (matches < 250)
+                    mapping.cull(frameData, tracking.getTrackedMapIndices());
+                    if (matches < 200)
                     {
                         auto current = std::make_shared<FrameData>(frameData);
                         DoubleFrameData keyPair(keyFrame, current);
                         tracking.matchFeatures(keyPair);
-                        const int added = mapping.expand(keyPair);
+                        const int added = mapping.expand(keyPair, tracking.getTrackedKeypointIndices());
 
                         std::cout << "\nsuivis: " << matches << " | avec ref: " << keyPair.matches.size()
                             << " | ajoutes: " << added << " | carte: " << mapping.getMap().size() << "\n\n\n\n";
 
-                        if (matches < 150 || keyPair.matches.size() < 150) {
-                            if (added > 5 || matches < 80)
-                                keyFrame = current;
+                        if (keyPair.matches.size() < 150 && (added >= 10 || keyPair.matches.size() < 60))
+                        {
+                            keyFrame = current;
                         }
                     }
+
                 }
                 else
                     frameData.globalPose = lastPose.clone();
@@ -93,7 +104,51 @@ int main() {
                     resultEstimatePose++;
                     echecEstimatePose = 0;
                     if (mapping.update(doubleFrameData))
+                    {
                         keyFrame = doubleFrameData.current;
+
+                        // Profondeur des points dans le repère de la première caméra de la paire
+                        const cv::Mat inverse = doubleFrameData.previous->globalPose.inv();
+                        const cv::Matx44d worldToCamera = inverse;
+
+                        std::vector<double> depths;
+                        for (const auto& point : mapping.getMap())
+                        {
+                            const cv::Vec4d p = worldToCamera * cv::Vec4d(point.x, point.y, point.z, 1.0);
+                            depths.push_back(p[2]);
+                        }
+                        std::sort(depths.begin(), depths.end());
+
+                        const double p10 = depths[depths.size() / 10];
+                        const double median = depths[depths.size() / 2];
+                        const double p90 = depths[depths.size() * 9 / 10];
+
+                        std::cout << "\nINIT | points: " << depths.size()
+                            << " | p10: " << p10
+                            << " | mediane: " << median
+                            << " | p90: " << p90
+                            << " | p90/p10: " << p90 / p10
+                            << "\n\n\n\n\n";
+                        const cv::Mat R = doubleFrameData.relativePose(cv::Rect(0, 0, 3, 3));
+                        cv::Mat rvec;
+                        cv::Rodrigues(R, rvec);
+                        const double angleDeg = cv::norm(rvec) * 180.0 / CV_PI;
+
+                        const cv::Mat t = doubleFrameData.relativePose(cv::Rect(3, 0, 1, 3));
+
+                        std::cout << "POSE | rotation (deg): " << angleDeg
+                            << " | t: " << t.t()
+                            << "\n\n\n\n\n";
+                        std::cout << "IMAGES | previous: " << previousFrameIndex
+                            << " | current: " << frameIndex
+                            << "\n\n\n\n\n";
+                        cv::Mat debug;
+                        cv::drawMatches(
+                            doubleFrameData.previous->image, doubleFrameData.previous->keypoints,
+                            doubleFrameData.current->image, doubleFrameData.current->keypoints,
+                            doubleFrameData.matches, debug);
+                        cv::imwrite("init_matches.png", debug);
+                    }
                 }
                 else
                     echecEstimatePose++;
@@ -112,12 +167,14 @@ int main() {
 
             }
             
-            userInterface.showMap(mapping.getMap(), frameData.globalPose);
+            userInterface.showMap(mapping.getMap(), mapping.getColors(), frameData.globalPose);
             userInterface.showFrame(frameData);
 
             if (!mapping.isInitialized() && (previousFrame.image.empty() || echecEstimatePose > 30))
             {
                 previousFrame = frameData;
+                previousFrameIndex = frameIndex;
+                previousFrame.image = frameData.image.clone();
                 echecEstimatePose = 0;
             }
 
@@ -151,7 +208,7 @@ int main() {
                 {
                     videoStream.read(frame);
                     FrameData frameData(1, frame, std::make_shared<Camera>(camera));
-                    userInterface.showMap(mapping.getMap(), frameData.globalPose);
+                    userInterface.showMap(mapping.getMap(), mapping.getColors(), frameData.globalPose);
                     const auto now = clock::now();
                     if (now - last_run >= 1s) {
                         calibration.addFrame(frameData);;
@@ -176,6 +233,7 @@ int main() {
         }
         while(true)
         {
+            userInterface.showMap(mapping.getMap(), mapping.getColors(), lastPose);
             UserAction action = userInterface.pollAction();
             if (action == UserAction::QUIT)
             {
@@ -187,7 +245,7 @@ int main() {
     catch (const std::exception& e)
     {
         std::cerr << e.what() << std::endl;
-
+        
     }
 
     return 0;

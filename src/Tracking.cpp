@@ -95,6 +95,14 @@ bool Tracking::solvePose(FrameData& frame, const std::vector<cv::Point3f>& map,
 	if (!found || inliers.size() < 20)
 		return false;
 
+	trackedKeypointIndices.clear();
+	trackedMapIndices.clear();
+	for (int idx : inliers)
+	{
+		trackedKeypointIndices.insert(matches[idx].trainIdx);
+		trackedMapIndices.push_back(matches[idx].queryIdx);
+	}
+
 	cv::Mat R;
 	cv::Rodrigues(rvec, R);
 	cv::Mat worldToCamera = cv::Mat::eye(4, 4, CV_64F);
@@ -196,7 +204,7 @@ bool Tracking::isMotionValid(const std::vector<cv::Point2f>& pointsPrevious, con
 	}
 	auto mediane = distances.begin() + distances.size() / 2;
 	std::nth_element(distances.begin(), mediane,  distances.end());
-	if (*mediane > 2)
+	if (*mediane > 30)
 		return true;
 	
 	return false;
@@ -261,4 +269,14 @@ bool Tracking::estimatePose(DoubleFrameData& doubleFrameData)
 int Tracking::getTrackedCount() const
 {
 	return trackedCount;
+}
+
+const std::vector<int>& Tracking::getTrackedMapIndices() const
+{
+	return trackedMapIndices;
+}
+
+const std::unordered_set<int>& Tracking::getTrackedKeypointIndices() const
+{
+	return trackedKeypointIndices;
 }

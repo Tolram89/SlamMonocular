@@ -39,14 +39,14 @@ glm::mat4 MapWindow::cvCamPoseToOpenGL(const cv::Matx44f& m)
 	return out;
 }
 
-MapWindow::MapWindow(const std::string& title, int screen_width, int screen_height )
-	:title(title), camera(FreeCamera(5.0f, -30.0f)), screenWidth(screen_width), screenHeight(screen_height)
+MapWindow::MapWindow(const std::string& title, int screen_width, int screen_height)
+	:title(title), camera(FreeCamera(10.0f, -30.0f)), screenWidth(screen_width), screenHeight(screen_height)
 {
 	GLint success = glfwInit();
-	
+
 	if (success == GL_FALSE)
 	{
-		throw std::runtime_error("ERROR::INIT::MapWindow" );
+		throw std::runtime_error("ERROR::INIT::MapWindow");
 	}
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MAJOR, 3);
 	glfwWindowHint(GLFW_CONTEXT_VERSION_MINOR, 3);
@@ -70,7 +70,7 @@ MapWindow::MapWindow(const std::string& title, int screen_width, int screen_heig
 	std::string vertexSource = "vertexShader.glsl";
 	std::string fragmentSource = "fragmentShader.glsl";
 
-	
+
 
 	try
 	{
@@ -82,15 +82,15 @@ MapWindow::MapWindow(const std::string& title, int screen_width, int screen_heig
 		glfwTerminate();
 		throw std::runtime_error(e.what());
 	}
-	
-	
+
+
 	constexpr float w = 0.2f;
 	constexpr float h = 0.15f;
 	constexpr float depth = 0.4f;
 
 
 	//Dans le repere d'opencv parce que pas fait expres
-	std::array<float, 8 * 2 * 3 *2> frustumVertices = { // 8arrete, 2 points par arrete, 3 coordonnées (*2 pour la couleur)
+	std::array<float, 8 * 2 * 3 * 2> frustumVertices = { // 8arrete, 2 points par arrete, 3 coordonnées (*2 pour la couleur)
 		// --- 4 arêtes depuis le sommet (0, 0, 0) vers la base à +depth ---
 		//premier point     couleur 1er point	deuxieme points		couleur deuxieme point
 		0.0f, 0.0f, 0.0f,	0.0f,1.0f,0.0f,		-w, -h, depth,		1.0f,0.0f,0.0f,// Bas-gauche
@@ -107,6 +107,7 @@ MapWindow::MapWindow(const std::string& title, int screen_width, int screen_heig
 
 	glGenVertexArrays(1, &mapVAO);
 	glGenBuffers(1, &mapVBO);
+	glGenBuffers(1, &colorVBO);
 
 
 
@@ -134,7 +135,7 @@ MapWindow::~MapWindow()
 	close();
 }
 
-void MapWindow::render(const std::vector<cv::Point3f>& map3D, const cv::Matx44f& cameraPose)
+void MapWindow::render(const std::vector<cv::Point3f>& map3D, const std::vector<cv::Vec3b>& colors, const cv::Matx44f& cameraPose)
 {
 
 	float currentFrame = static_cast<float>(glfwGetTime());
@@ -142,7 +143,7 @@ void MapWindow::render(const std::vector<cv::Point3f>& map3D, const cv::Matx44f&
 	lastFrame = currentFrame;
 
 	processInput();
-	glClearColor(0.0f, 0.0f, 0.0f, 1.0f);
+	glClearColor(0.35f, 0.35f, 0.35f, 1.0f);
 	glClear(GL_COLOR_BUFFER_BIT | GL_DEPTH_BUFFER_BIT);
 	shader->use();
 
@@ -154,7 +155,7 @@ void MapWindow::render(const std::vector<cv::Point3f>& map3D, const cv::Matx44f&
 	shader->setMat4("view", view);
 	glm::mat4 model = cvCamPoseToOpenGL(cameraPose);
 
-	constexpr float kDisplayScale = 5.0f;
+	constexpr float kDisplayScale = 15.0f;
 	model[3] = glm::vec4(glm::vec3(model[3]) * kDisplayScale, 1.0f);
 
 	shader->setMat4("model", model);
@@ -162,23 +163,26 @@ void MapWindow::render(const std::vector<cv::Point3f>& map3D, const cv::Matx44f&
 	glBindVertexArray(cursorVAO);
 	glDrawArrays(GL_LINES, 0, 16);
 
-	//map3d
-	if(map3dSize != map3D.size())
-	{
-		map3dSize = map3D.size();
-		glBindBuffer(GL_ARRAY_BUFFER, mapVBO);
-		glBindVertexArray(mapVAO);
-		glBufferData(GL_ARRAY_BUFFER, map3D.size() * sizeof(cv::Point3f), map3D.data(), GL_DYNAMIC_DRAW);
-		glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
-		glEnableVertexAttribArray(0);
-	}
+
+	map3dSize = map3D.size();
+	glBindBuffer(GL_ARRAY_BUFFER, mapVBO);
+	glBindVertexArray(mapVAO);
+	glBufferData(GL_ARRAY_BUFFER, map3D.size() * sizeof(cv::Point3f), map3D.data(), GL_DYNAMIC_DRAW);
+	glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
+	glEnableVertexAttribArray(0);
+
+	glBindBuffer(GL_ARRAY_BUFFER, colorVBO);
+	glBufferData(GL_ARRAY_BUFFER, colors.size() * sizeof(cv::Vec3b), colors.data(), GL_DYNAMIC_DRAW);
+	glVertexAttribPointer(1, 3, GL_UNSIGNED_BYTE, GL_TRUE, sizeof(cv::Vec3b), (void*)0);
+	glEnableVertexAttribArray(1);
+
 	model = glm::scale(glm::mat4(1), glm::vec3(kDisplayScale, -kDisplayScale, -kDisplayScale));
 	shader->setMat4("model", model);
 	shader->setInt("mode", 1);
 
 	glBindVertexArray(mapVAO);
-	glPointSize(2.0f);
-	glDrawArrays(GL_POINTS, 0,static_cast<GLsizei>( map3D.size()));
+	glPointSize(4.0f);
+	glDrawArrays(GL_POINTS, 0, static_cast<GLsizei>(map3D.size()));
 
 	glfwSwapBuffers(window);
 }
@@ -190,23 +194,28 @@ void MapWindow::close()
 		glfwMakeContextCurrent(window);
 		if (cursorVAO != 0)
 		{
-			glDeleteVertexArrays(1, &cursorVAO); 
+			glDeleteVertexArrays(1, &cursorVAO);
 			cursorVAO = 0;
 		}
 		if (cursorVBO != 0)
 		{
-			glDeleteBuffers(1, &cursorVBO); 
+			glDeleteBuffers(1, &cursorVBO);
 			cursorVBO = 0;
 		}
 		if (mapVAO != 0)
 		{
-			glDeleteVertexArrays(1, &mapVAO); 
+			glDeleteVertexArrays(1, &mapVAO);
 			mapVAO = 0;
 		}
 		if (mapVBO != 0)
 		{
 			glDeleteBuffers(1, &mapVBO);
 			mapVBO = 0;
+		}
+		if (colorVBO != 0)
+		{
+			glDeleteBuffers(1, &colorVBO);
+			colorVBO = 0;
 		}
 
 		shader.reset();

@@ -4,7 +4,8 @@ Mapping::Mapping()
 {}
 
 void Mapping::triangulate(const DoubleFrameData& pair,
-	std::vector<cv::Point3f>& points, cv::Mat& descriptors)
+	std::vector<cv::Point3f>& points, cv::Mat& descriptors,
+	std::vector<cv::Vec3b>& colors)
 {
 	if (pair.matches.empty()) return;
 
@@ -30,8 +31,8 @@ void Mapping::triangulate(const DoubleFrameData& pair,
 
 	for (int c = 0; c < points4D.cols; ++c)
 	{
-		const float w = points4D.at<float>(3, c);
-		if (std::abs(w) < 1e-6f)
+		const double w = points4D.at<float>(3, c);
+		if (std::abs(w) < 1e-6)
 			continue;
 
 		const cv::Point3d point(
@@ -45,8 +46,19 @@ void Mapping::triangulate(const DoubleFrameData& pair,
 		{
 			points.emplace_back(point);
 			descriptors.push_back(current.descriptors.row(pair.matches[c].trainIdx));
+			cv::Vec3b color(255, 255, 255);
+			if (current.image.type() == CV_8UC3)
+			{
+				const cv::Point2f p = pointsCurrent[c];
+				const int x = std::clamp(cvRound(p.x), 0, current.image.cols - 1);
+				const int y = std::clamp(cvRound(p.y), 0, current.image.rows - 1);
+				const cv::Vec3b bgr = current.image.at<cv::Vec3b>(y, x);
+				color = cv::Vec3b(bgr[2], bgr[1], bgr[0]);
+			}
+			colors.push_back(color);
 		}
 	}
+
 
 }
 
@@ -91,21 +103,35 @@ bool Mapping::isReprojectionValid(const cv::Point3d& point,
 	const cv::Matx34d& projection, const cv::Point2d& pixel)
 {
 	const cv::Vec3d projected = projection * cv::Vec4d(point.x, point.y, point.z, 1.0);
-	if (projected[2] <= 0.0)
+
+	if (projected[2] <= 0.01 || projected[2] > 2.0)
 		return false;
 
 	const cv::Point2d reprojected(projected[0] / projected[2], projected[1] / projected[2]);
 	return cv::norm(reprojected - pixel) <= kMaxReprojectionError;
 }
 
-int Mapping::expand(const DoubleFrameData& pair)
+int Mapping::expand(const DoubleFrameData& pair, const std::unordered_set<int>& alreadyTrackedIndices)
 {
 	if (!isInitialized())
 		return 0;
+
+	// On crée une copie de pair contenant uniquement les nouveaux candidats
+	DoubleFrameData filteredPair = pair;
+	filteredPair.matches.clear();
+	for (const auto& match : pair.matches)
+	{
+		if (alreadyTrackedIndices.find(match.trainIdx) == alreadyTrackedIndices.end())
+		{
+			filteredPair.matches.push_back(match);
+		}
+	}
+
 	kMinParallaxDeg = 3.0;
 	std::vector<cv::Point3f> points;
 	cv::Mat descriptors;
-	triangulate(pair, points, descriptors);
+	std::vector<cv::Vec3b> colors;
+	triangulate(filteredPair, points, descriptors, colors);
 
 	int added = 0;
 	for (int i = 0; i < static_cast<int>(points.size()); ++i)
@@ -113,11 +139,14 @@ int Mapping::expand(const DoubleFrameData& pair)
 		if (isAlreadyMapped(descriptors.row(i)))
 			continue;
 		map3D.push_back(points[i]);
+		colors3D.push_back(colors[i]);
+		stats.push_back(PointStats{});
 		descriptors3D.push_back(descriptors.row(i));
 		++added;
 	}
 	return added;
 }
+
 
 bool Mapping::update(DoubleFrameData& doubleFrameData)
 {
@@ -126,12 +155,14 @@ bool Mapping::update(DoubleFrameData& doubleFrameData)
 
 	std::vector<cv::Point3f> points;
 	cv::Mat descriptors;
-	triangulate(doubleFrameData, points, descriptors);
+	std::vector<cv::Vec3b> colors;
+	triangulate(doubleFrameData, points, descriptors, colors);
 	if (points.size() < kMinInitialPoints)
 		return false;
-
+	colors3D = std::move(colors);
 	map3D = std::move(points);
 	descriptors3D = descriptors;
+	stats.assign(map3D.size(), PointStats{ kProbationViews, kMinFound });
 	return true;
 }
 
@@ -143,6 +174,45 @@ bool Mapping::isInitialized() const
 	return !map3D.empty();
 }
 
+int Mapping::cull(const FrameData& frame, const std::vector<int>& inlierMapIndices)
+{
+	for (int i : inlierMapIndices)
+		++stats[i].found;
+
+	const cv::Matx34d projection = computeProjection(frame);
+	std::vector<cv::Point3f> keptPoints;
+	cv::Mat keptDescriptors;
+	std::vector<PointStats> keptStats;
+	std::vector<cv::Vec3b> keptColors;
+
+	for (int i = 0; i < static_cast<int>(map3D.size()); ++i)
+	{
+		const cv::Vec3d p = projection * cv::Vec4d(map3D[i].x, map3D[i].y, map3D[i].z, 1.0);
+		if (p[2] > 0.0)
+		{
+			const double u = p[0] / p[2];
+			const double v = p[1] / p[2];
+			if (u >= 0 && v >= 0 && u < frame.image.cols && v < frame.image.rows)
+				++stats[i].visible;
+		}
+
+		if (stats[i].visible >= kProbationViews && stats[i].found < kMinFound)
+			continue;
+
+		keptPoints.push_back(map3D[i]);
+		keptDescriptors.push_back(descriptors3D.row(i));
+		keptStats.push_back(stats[i]);
+		keptColors.push_back(colors3D[i]);
+	}
+	colors3D = std::move(keptColors);
+
+	const int removed = static_cast<int>(map3D.size() - keptPoints.size());
+	map3D = std::move(keptPoints);
+	descriptors3D = keptDescriptors;
+	stats = std::move(keptStats);
+	return removed;
+}
+
 const std::vector<cv::Point3f>& Mapping::getMap() const
 {
 	return map3D;
@@ -151,4 +221,9 @@ const std::vector<cv::Point3f>& Mapping::getMap() const
 const cv::Mat& Mapping::getDescriptors() const
 {
 	return descriptors3D;
+}
+
+const std::vector<cv::Vec3b>& Mapping::getColors() const
+{
+	return colors3D;
 }

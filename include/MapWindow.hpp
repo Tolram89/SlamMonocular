@@ -23,7 +23,7 @@
 class MapWindow {
 private:
 	std::string title;       ///< Window title.
-	GLuint mapVAO = 0, mapVBO = 0, cursorVAO = 0, cursorVBO = 0; ///< OpenGL VAOs/VBOs for point cloud and frustum.
+	GLuint mapVAO = 0, mapVBO = 0, cursorVAO = 0, cursorVBO = 0, colorVBO = 0; ///< OpenGL VAOs/VBOs for point cloud and frustum.
 	GLFWwindow* window = nullptr; ///< Underlying GLFW window handle.
 	std::unique_ptr<Shader> shader; ///< Shader program used for rendering lines and points.
 	FreeCamera camera;       ///< Navigation camera used to inspect the 3D scene.
@@ -76,7 +76,7 @@ public:
 	 * @param map3D 3D map points expressed in the OpenCV world coordinate system.
 	 * @param cameraPose 4x4 camera pose matrix in the OpenCV coordinate system.
 	 */
-	void render(const std::vector<cv::Point3f>& map3D, const cv::Matx44f& cameraPose);
+	void render(const std::vector<cv::Point3f>& map3D, const std::vector<cv::Vec3b>& colors, const cv::Matx44f& cameraPose);
 
 	/**
 	 * @brief Destroys OpenGL buffers, shader, and GLFW window and terminates GLFW if active.
