@@ -102,7 +102,7 @@ int Mapping::expand(const DoubleFrameData& pair)
 {
 	if (!isInitialized())
 		return 0;
-
+	kMinParallaxDeg = 3.0;
 	std::vector<cv::Point3f> points;
 	cv::Mat descriptors;
 	triangulate(pair, points, descriptors);

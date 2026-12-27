@@ -16,7 +16,13 @@ private:
     cv::Ptr<cv::DescriptorMatcher> matcher; ///< Descriptor matcher (BFMatcher with Hamming norm).
     int trackedCount = 0;
   
+    static constexpr float kSearchRadius = 30.0f; // pixels
+    static constexpr float kMaxHamming = 64.0f;
 
+    std::vector<cv::DMatch> matchByProjection(const FrameData& frame,
+        const std::vector<cv::Point3f>& map, const cv::Mat& mapDescriptors) const;
+    bool solvePose(FrameData& frame, const std::vector<cv::Point3f>& map,
+        const std::vector<cv::DMatch>& matches);
     /**
      * @brief Estimates the relative pose (R, t) between matched frames.
      *

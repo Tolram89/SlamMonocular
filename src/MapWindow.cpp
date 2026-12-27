@@ -136,7 +136,7 @@ MapWindow::~MapWindow()
 
 void MapWindow::render(const std::vector<cv::Point3f>& map3D, const cv::Matx44f& cameraPose)
 {
-	
+
 	float currentFrame = static_cast<float>(glfwGetTime());
 	deltaTime = currentFrame - lastFrame;
 	lastFrame = currentFrame;
@@ -153,6 +153,10 @@ void MapWindow::render(const std::vector<cv::Point3f>& map3D, const cv::Matx44f&
 	shader->setMat4("projection", projection);
 	shader->setMat4("view", view);
 	glm::mat4 model = cvCamPoseToOpenGL(cameraPose);
+
+	constexpr float kDisplayScale = 5.0f;
+	model[3] = glm::vec4(glm::vec3(model[3]) * kDisplayScale, 1.0f);
+
 	shader->setMat4("model", model);
 	shader->setInt("mode", 0);
 	glBindVertexArray(cursorVAO);
@@ -168,7 +172,7 @@ void MapWindow::render(const std::vector<cv::Point3f>& map3D, const cv::Matx44f&
 		glVertexAttribPointer(0, 3, GL_FLOAT, GL_FALSE, 3 * sizeof(float), (void*)0);
 		glEnableVertexAttribArray(0);
 	}
-	model = glm::scale(glm::mat4(1), glm::vec3(1, -1, -1));
+	model = glm::scale(glm::mat4(1), glm::vec3(kDisplayScale, -kDisplayScale, -kDisplayScale));
 	shader->setMat4("model", model);
 	shader->setInt("mode", 1);
 

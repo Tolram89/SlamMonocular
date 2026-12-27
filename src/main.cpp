@@ -56,6 +56,8 @@ int main() {
             interest.extract(frameData);
             if (mapping.isInitialized())
             {
+                frameData.globalPose = lastPose.clone();
+
                 if (tracking.estimatePoseFromMap(frameData, mapping.getMap(), mapping.getDescriptors()))
                 {
                     lastPose = frameData.globalPose.clone();
@@ -71,8 +73,10 @@ int main() {
                         std::cout << "\nsuivis: " << matches << " | avec ref: " << keyPair.matches.size()
                             << " | ajoutes: " << added << " | carte: " << mapping.getMap().size() << "\n\n\n\n";
 
-                        if (added >= 20 || keyPair.matches.size() < 100)
-                            keyFrame = current;
+                        if (matches < 150 || keyPair.matches.size() < 150) {
+                            if (added > 5 || matches < 80)
+                                keyFrame = current;
+                        }
                     }
                 }
                 else
@@ -183,6 +187,7 @@ int main() {
     catch (const std::exception& e)
     {
         std::cerr << e.what() << std::endl;
+
     }
 
     return 0;

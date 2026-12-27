@@ -184,7 +184,7 @@ TEST(TrackingTest, DoesNotFindPoseWithTooFewMapPoints)
 	std::vector<cv::Point3f> map;
 	for (const auto& point : makeScene())
 		map.emplace_back(point);
-	map.resize(20);
+	map.resize(10);
 	auto frame = makeFrame(1, camera, { 0.3, 0.0, 0.0 });
 	Tracking tracking;
 

@@ -1,6 +1,125 @@
 #include "../include/Tracking.hpp"
 #include <opencv2/calib3d.hpp>
 
+
+std::vector<cv::DMatch> Tracking::matchByProjection(const FrameData& frame,
+	const std::vector<cv::Point3f>& map, const cv::Mat& mapDescriptors) const
+{
+	const cv::Mat inverse = frame.globalPose.inv();
+	const cv::Matx44d worldToCamera = inverse;
+	const cv::Matx33d K = frame.camera->getCameraMatrix();
+
+	// Grille : évite de comparer chaque point à tous les keypoints
+	const int cols = static_cast<int>(frame.image.cols / kSearchRadius) + 1;
+	const int rows = static_cast<int>(frame.image.rows / kSearchRadius) + 1;
+	std::vector<std::vector<int>> grid(cols * rows);
+	for (int k = 0; k < static_cast<int>(frame.keypoints.size()); ++k)
+	{
+		const cv::Point2f& p = frame.keypoints[k].pt;
+		const int col = std::clamp(static_cast<int>(p.x / kSearchRadius), 0, cols - 1);
+		const int row = std::clamp(static_cast<int>(p.y / kSearchRadius), 0, rows - 1);
+		grid[row * cols + col].push_back(k);
+	}
+
+	const float none = std::numeric_limits<float>::max();
+	std::vector<cv::DMatch> bestPerKeypoint(frame.keypoints.size(), cv::DMatch(-1, -1, none));
+
+	for (int i = 0; i < static_cast<int>(map.size()); ++i)
+	{
+		const cv::Vec4d p = worldToCamera * cv::Vec4d(map[i].x, map[i].y, map[i].z, 1.0);
+		if (p[2] <= 0.0)
+			continue;
+		const float u = static_cast<float>(K(0, 0) * p[0] / p[2] + K(0, 2));
+		const float v = static_cast<float>(K(1, 1) * p[1] / p[2] + K(1, 2));
+		if (u < 0 || v < 0 || u >= frame.image.cols || v >= frame.image.rows)
+			continue;
+
+		float best = none, second = none;
+		int bestIndex = -1;
+		const int col = static_cast<int>(u / kSearchRadius);
+		const int row = static_cast<int>(v / kSearchRadius);
+		for (int y = std::max(row - 1, 0); y <= std::min(row + 1, rows - 1); ++y)
+		{
+			for (int x = std::max(col - 1, 0); x <= std::min(col + 1, cols - 1); ++x)
+			{
+				for (int k : grid[y * cols + x])
+				{
+					if (cv::norm(frame.keypoints[k].pt - cv::Point2f(u, v)) > kSearchRadius)
+						continue;
+					const float distance = static_cast<float>(cv::norm(
+						mapDescriptors.row(i), frame.descriptors.row(k), cv::NORM_HAMMING));
+					if (distance < best)
+					{
+						second = best;
+						best = distance;
+						bestIndex = k;
+					}
+					else if (distance < second)
+						second = distance;
+				}
+			}
+		}
+
+		// Un keypoint ne garde que son meilleur point de carte
+		if (bestIndex >= 0 && best <= kMaxHamming && best < 0.8f * second
+			&& best < bestPerKeypoint[bestIndex].distance)
+			bestPerKeypoint[bestIndex] = cv::DMatch(i, bestIndex, best);
+	}
+
+	std::vector<cv::DMatch> result;
+	for (const auto& match : bestPerKeypoint)
+		if (match.queryIdx >= 0)
+			result.push_back(match);
+	return result;
+}
+
+bool Tracking::solvePose(FrameData& frame, const std::vector<cv::Point3f>& map,
+	const std::vector<cv::DMatch>& matches)
+{
+	if (matches.size() < 20)
+		return false;
+
+	std::vector<cv::Point3f> points3D;
+	std::vector<cv::Point2f> points2D;
+	for (const auto& match : matches)
+	{
+		points3D.push_back(map[match.queryIdx]);
+		points2D.push_back(frame.keypoints[match.trainIdx].pt);
+	}
+
+	cv::Mat rvec, tvec;
+	std::vector<int> inliers;
+	const bool found = cv::solvePnPRansac(points3D, points2D,
+		frame.camera->getCameraMatrix(), cv::noArray(),
+		rvec, tvec, false, 100, 2.0f, 0.99, inliers);
+	if (!found || inliers.size() < 20)
+		return false;
+
+	cv::Mat R;
+	cv::Rodrigues(rvec, R);
+	cv::Mat worldToCamera = cv::Mat::eye(4, 4, CV_64F);
+	R.copyTo(worldToCamera(cv::Rect(0, 0, 3, 3)));
+	tvec.copyTo(worldToCamera(cv::Rect(3, 0, 1, 3)));
+
+	cv::Mat pose = worldToCamera.inv();
+	frame.globalPose = pose;
+	trackedCount = static_cast<int>(inliers.size());
+	return true;
+}
+
+bool Tracking::estimatePoseFromMap(FrameData& frame, const std::vector<cv::Point3f>& map,
+	const cv::Mat& mapDescriptors)
+{
+	if (!frame.camera->isCalibrated())
+		return false;
+
+	if (solvePose(frame, map, matchByProjection(frame, map, mapDescriptors)))
+		return true;
+
+	// Perdu : on cherche dans toute l'image
+	return solvePose(frame, map, matchDescriptors(mapDescriptors, frame.descriptors));
+}
+
 void Tracking::matchFeatures(DoubleFrameData& doubleFrameData)
 {
 	doubleFrameData.matches = matchDescriptors(
@@ -138,43 +257,6 @@ bool Tracking::estimatePose(DoubleFrameData& doubleFrameData)
 	return true;
 }
 
-bool Tracking::estimatePoseFromMap(FrameData& frame, const std::vector<cv::Point3f>& map, const cv::Mat& mapDescriptors)
-{
-	if (!frame.camera->isCalibrated())
-		return false;
-
-	const auto matches = matchDescriptors(mapDescriptors, frame.descriptors);
-	if (matches.size() < 30)
-		return false;
-
-	std::vector<cv::Point3f> points3D;
-	std::vector<cv::Point2f> points2D;
-	for (const auto& match : matches)
-	{
-		points3D.push_back(map[match.queryIdx]);
-		points2D.push_back(frame.keypoints[match.trainIdx].pt);
-	}
-
-	cv::Mat rvec, tvec;
-	std::vector<int> inliers;
-	const bool found = cv::solvePnPRansac(points3D, points2D,
-		frame.camera->getCameraMatrix(), cv::noArray(), // image déjà corrigée
-		rvec, tvec, false, 100, 2.0f, 0.99, inliers);
-	if (!found || inliers.size() < 30)
-		return false;
-
-	cv::Mat R;
-	cv::Rodrigues(rvec, R);
-	cv::Mat worldToCamera = cv::Mat::eye(4, 4, CV_64F);
-	R.copyTo(worldToCamera(cv::Rect(0, 0, 3, 3)));
-	tvec.copyTo(worldToCamera(cv::Rect(3, 0, 1, 3)));
-
-	// Nouvelle matrice : évite d'écraser une pose partagée entre deux FrameData
-	cv::Mat pose = worldToCamera.inv();
-	frame.globalPose = pose;
-	trackedCount = static_cast<int>(inliers.size());
-	return true;
-}
 
 int Tracking::getTrackedCount() const
 {
