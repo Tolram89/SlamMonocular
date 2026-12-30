@@ -11,6 +11,8 @@
 
 #include <chrono>
 
+#include "fstream"
+
 int main() {
     try
     {
@@ -47,6 +49,14 @@ int main() {
         int frameIndex = 0;
         int previousFrameIndex = 0;
         constexpr int kMaxInitAttempts = 30;
+        std::ofstream fichier("donnees.csv");
+
+        // Vérifier que le fichier est bien ouvert
+        if (!fichier.is_open()) {
+            std::cerr << "Erreur : impossible d'ouvrir le fichier" << std::endl;
+        }
+        fichier << "frame;tracking?;inliers;x;y;z;addedPoints;mapSize;removed\n";
+
         while (is_opened)
         {
             int matches = 0;
@@ -54,7 +64,7 @@ int main() {
             if (frame.empty())
                 break;
             ++frameIndex;
-            FrameData frameData(1, frame, std::make_shared<Camera>(camera));
+            FrameData frameData(frameIndex, frame, std::make_shared<Camera>(camera));
 
             pre.undistort(frameData);
             interest.extract(frameData);
@@ -64,44 +74,52 @@ int main() {
 
                 if (tracking.estimatePoseFromMap(frameData, mapping.getMap(), mapping.getDescriptors()))
                 {
+                    
+                    
+                    
                     lastPose = frameData.globalPose.clone();
                     resultEstimatePose++;
                     matches = tracking.getTrackedCount();
-                    //mapping.cull(frameData, tracking.getTrackedMapIndices());
+
+                    int added = 0;
+                    int removed = mapping.cull(frameData, tracking.getTrackedMapIndices());
                     if (matches < 200)
                     {
                         auto current = std::make_shared<FrameData>(frameData);
                         DoubleFrameData keyPair(keyFrame, current);
                         tracking.matchFeatures(keyPair);
-                        const int added=0;// = mapping.expand(keyPair, tracking.getTrackedKeypointIndices());
+                        added=mapping.expand(keyPair, tracking.getTrackedKeypointIndices());
 
                         std::cout << "\nsuivis: " << matches << " | avec ref: " << keyPair.matches.size()
-                            << " | ajoutes: " << added << " | carte: " << mapping.getMap().size() << "\n\n\n\n";
+                            << " | ajoutes: " << added << " | carte: " << mapping.getMap().size() << "\r";
 
                         if (keyPair.matches.size() < 150 && (added >= 10 || keyPair.matches.size() < 60))
                         {
                             keyFrame = current;
                         }
                     }
+                    fichier << frameIndex << ";oui;" << matches << ";" << frameData.globalPose.at<double>(0, 3)
+                        << ";" << frameData.globalPose.at<double>(1, 3)
+                        << ";" << frameData.globalPose.at<double>(2, 3) <<";"
+                        << added<<";"<< mapping.getMap().size() << ";"<< removed << "\n";
 
                 }
                 else
+                {
                     frameData.globalPose = lastPose.clone();
+                    fichier << frameIndex << ";non;0;-;-;-;0;"<< mapping.getMap().size() <<  ";0" <<"\n";
+                }
             }
-            else if (!previousFrame.image.empty() && frameIndex == 55)
+            else if (!previousFrame.image.empty())
             {
-                std::cout << "\nj'arrive dans le else if previous frame vaut : " << previousFrameIndex << std::endl;
-
                 DoubleFrameData doubleFrameData(
                     std::make_shared<FrameData>(previousFrame),
                     std::make_shared<FrameData>(frameData));
                 if (tracking.estimatePose(doubleFrameData))
                 {
-                    std::cout << "estimatePose passe" << std::endl;
                     resultEstimatePose++;
-                    if (mapping.update(doubleFrameData))
+                    if (mapping.initialized(doubleFrameData))
                     {
-                        std::cout << "mapping passe" << std::endl;
                         keyFrame = doubleFrameData.current;
                         std::cout << "\ninitialisation :\n " << doubleFrameData.relativePose
                             << "\nprevious :" << previousFrameIndex
@@ -142,10 +160,10 @@ int main() {
                 fps = frameCount / elapsedSec;
                 frameCount = 0;
                 lastFpsTime = now;
-                //std::cout << "\r\033[A\033[A\033[Akeypoints: " << frameData.keypoints.size() << "    \n"
-                //    << "\rmatches: " << matches << "     \n"
-                //    << "\rresult estimate Pose: " << resultEstimatePose << "     \n"
-                //    << "\rFPS: " << fps << "    " << std::flush;
+                std::cout << "\r\033[A\033[A\033[Akeypoints: " << frameData.keypoints.size() << "    \n"
+                    << "\rmatches: " << matches << "     \n"
+                    << "\rresult estimate Pose: " << resultEstimatePose << "     \n"
+                    << "\rFPS: " << fps << "    " << std::flush;
                 resultEstimatePose = 0;
             }
 
@@ -188,6 +206,22 @@ int main() {
 
             }
         }
+        fichier.close();
+        std::ofstream fichier2("other.csv");
+
+        // Vérifier que le fichier est bien ouvert
+        if (!fichier2.is_open()) {
+            std::cerr << "Erreur : impossible d'ouvrir le fichier" << std::endl;
+        }
+        fichier2 << "x;y;z;r;g;b\n";
+        for (int i = 0; i< mapping.getMap().size(); ++i)
+        {
+            auto point = mapping.getMap().at(i);
+            auto color = mapping.getColors().at(i);
+            fichier2 << point.x << ";" << point.y << ";" << point.z << ";"
+                << int(color[0]) << ";" << int(color[1]) << ";" << int(color[2]) << "\n";
+        }
+        fichier2.close();
         while (true)
         {
             userInterface.showMap(mapping.getMap(), mapping.getColors(), lastPose);

@@ -1,14 +1,14 @@
 #include "../include/Mapping.hpp"
 #include <algorithm>
 
-#include "fstream"
 
 Mapping::Mapping()
 {}
 
 void Mapping::triangulate(const DoubleFrameData& pair,
 	std::vector<cv::Point3f>& points, cv::Mat& descriptors,
-	std::vector<cv::Vec3b>& colors)
+	std::vector<cv::Vec3b>& colors,
+	std::vector<double>& parallaxs)
 {
 	if (pair.matches.empty()) return;
 
@@ -32,13 +32,6 @@ void Mapping::triangulate(const DoubleFrameData& pair,
 	cv::triangulatePoints(projectionPrevious, projectionCurrent,
 		pointsPrevious, pointsCurrent, points4D);
 
-	std::ofstream fichier("donnees.csv");
-
-	if (!fichier.is_open()) {
-		std::cerr << "Erreur lors de l'ouverture du fichier." << std::endl;
-	}
-	fichier << std::fixed << std::setprecision(6);
-	fichier << "u1;v1;u2;v2;x;y;z\n";
 	for (int c = 0; c < points4D.cols; ++c)
 	{
 		const double w = points4D.at<float>(3, c);
@@ -49,16 +42,12 @@ void Mapping::triangulate(const DoubleFrameData& pair,
 			points4D.at<float>(0, c) / w,
 			points4D.at<float>(1, c) / w,
 			points4D.at<float>(2, c) / w);
-
-		if (hasEnoughParallax(point, centerPrevious, centerCurrent)
+		double parallax = computeParallax(point, centerPrevious, centerCurrent);
+		if ( parallax > kMinParallaxDeg
 			&& isReprojectionValid(point, projectionPrevious, cv::Point2d(pointsPrevious[c]))
 			&& isReprojectionValid(point, projectionCurrent, cv::Point2d(pointsCurrent[c])))
 		{
-
-
-			fichier << pointsPrevious[c].x << "," << pointsPrevious[c].y << ";"
-				<< pointsCurrent[c].x << "," << pointsCurrent[c].y << ";"
-				<< point.x << "," << point.y << "," << point.z << "\n";
+			parallaxs.push_back(parallax);
 
 			points.emplace_back(point);
 			descriptors.push_back(current.descriptors.row(pair.matches[c].trainIdx));
@@ -74,8 +63,6 @@ void Mapping::triangulate(const DoubleFrameData& pair,
 			colors.push_back(color);
 		}
 	}
-	fichier.close();
-
 
 }
 
@@ -133,7 +120,7 @@ double Mapping::computeParallax(const cv::Point3d& point,
 		return 0.0;
 	double parallaxCosinus = std::clamp(ray1.dot(ray2) / norms, -1.0, 1.0);
 	double parallax = std::acos(parallaxCosinus);
-	return parallax;
+	return parallax*180/CV_PI;
 }
 
 bool Mapping::isReprojectionValid(const cv::Point3d& point,
@@ -153,7 +140,6 @@ int Mapping::expand(const DoubleFrameData& pair, const std::unordered_set<int>& 
 	if (!isInitialized())
 		return 0;
 
-	// On crée une copie de pair contenant uniquement les nouveaux candidats
 	DoubleFrameData filteredPair = pair;
 	filteredPair.matches.clear();
 	for (const auto& match : pair.matches)
@@ -167,7 +153,8 @@ int Mapping::expand(const DoubleFrameData& pair, const std::unordered_set<int>& 
 	std::vector<cv::Point3f> points;
 	cv::Mat descriptors;
 	std::vector<cv::Vec3b> colors;
-	triangulate(filteredPair, points, descriptors, colors);
+	std::vector<double> parallaxs;
+	triangulate(filteredPair, points, descriptors, colors, parallaxs);
 
 	int added = 0;
 	for (int i = 0; i < static_cast<int>(points.size()); ++i)
@@ -184,7 +171,7 @@ int Mapping::expand(const DoubleFrameData& pair, const std::unordered_set<int>& 
 }
 
 
-bool Mapping::update(DoubleFrameData& doubleFrameData)
+bool Mapping::initialized(DoubleFrameData& doubleFrameData)
 {
 	if (isInitialized())
 		return false;
@@ -192,15 +179,26 @@ bool Mapping::update(DoubleFrameData& doubleFrameData)
 	std::vector<cv::Point3f> points;
 	cv::Mat descriptors;
 	std::vector<cv::Vec3b> colors;
-	triangulate(doubleFrameData, points, descriptors, colors);
+	std::vector<double> parallaxs;
+	triangulate(doubleFrameData, points, descriptors, colors, parallaxs);
+
 	std::cout << "taille du vecteur points :" << points.size() << std::endl;
+
 	if (points.size() < kMinInitialPoints
 		|| !hasEnoughDepthSpread(points, *doubleFrameData.previous))
 		return false;
+
+	std::nth_element(parallaxs.begin(), parallaxs.begin() + parallaxs.size()/2, parallaxs.end());
+	double mediane = parallaxs[parallaxs.size() / 2];
+	if (mediane < kMinMedianParallaxDeg)
+		return false;
+	std::cout << "\nmedian : " << mediane << std::endl;
 	colors3D = std::move(colors);
 	map3D = std::move(points);
 	descriptors3D = descriptors;
+
 	stats.assign(map3D.size(), PointStats{ kProbationViews, kMinFound });
+
 	return true;
 }
 
