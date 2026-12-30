@@ -1,56 +1,48 @@
+#pragma once
+
+#include <string>
+#include <opencv2/opencv.hpp>
+#include "FrameData.hpp"
+
 /**
- * @file UserInterface.hpp
- * @brief Declaration of the UserInterface facade for the View layer.
+ * @file VideoWindow.hpp
+ * @brief Header file for the VideoWindow class.
  */
 
-#pragma once
-#include "ControlPanel.hpp"
-#include "MapWindow.hpp"
-#include "VideoWindow.hpp"
-
  /**
-  * @class UserInterface
-  * @brief Facade coordinating video display, colored 3D map rendering, and non-blocking user input.
+  * @class VideoWindow
+  * @brief Manages the graphical display of the live video stream and 2D SLAM overlays.
   *
-  * Aggregates ControlPanel, MapWindow, and VideoWindow so the controller can
-  * drive rendering and poll user actions without coupling to OpenCV HighGUI
-  * or GLFW/OpenGL details.
+  * The VideoWindow class encapsulates an OpenCV HighGUI window to render processed frames,
+  * detected 2D keypoints, and a Head-Up Display (HUD) showing available keyboard shortcuts.
+  * It uses an internal reusable display buffer to avoid dynamic memory reallocations per frame
+  * while preserving the immutability of the input FrameData.
   */
-class UserInterface {
+class VideoWindow {
 private:
-	ControlPanel controlPanel; ///< Handles application actions polled from OpenCV input.
-	MapWindow mapWindow;       ///< Renders the colored 3D point cloud and camera pose via GLFW/OpenGL.
-	VideoWindow videoWindow;   ///< Displays the current video frame and detected keypoints via OpenCV.
+    std::string title;              ///< Title and unique identifier of the OpenCV window.
+    mutable cv::Mat displayBuffer;  ///< Internal reusable buffer used for non-destructive rendering.
 
 public:
-	/**
-	 * @brief Constructs the interface and initializes the video window, 3D map window, and control panel.
-	 */
-	UserInterface();
+    /**
+     * @brief Constructs a new VideoWindow and initializes the underlying OS window.
+     *
+     * @param title The display title of the window.
+     */
+    VideoWindow(const std::string& title);
 
-	/**
-	 * @brief Displays the current frame in the video window.
-	 * @param frame Frame data containing the image and keypoints to render.
-	 */
-	void showFrame(const FrameData& frame) const;
+    /**
+     * @brief Renders a processed frame with its 2D keypoints and HUD overlay.
+     *
+     * Copies the source image into the internal display buffer, draws detected keypoints,
+     * overlays keyboard control instructions, and updates the window display.
+     *
+     * @param frame The immutable FrameData structure containing the image and keypoints to render.
+     */
+    void show(const FrameData& frame) const;
 
-	/**
-	 * @brief Renders the colored 3D map and camera pose in the map window.
-	 * @param map3D 3D landmarks in the OpenCV world coordinate system.
-	 * @param colors RGB colors (8 bits per channel), one per landmark in map3D order.
-	 * @param cameraPose 4x4 camera-to-world pose (T_wc) in the OpenCV world coordinate system.
-	 * @pre colors.size() must equal map3D.size().
-	 */
-	void showMap(const std::vector<cv::Point3f>& map3D, const std::vector<cv::Vec3b>& colors, const cv::Matx44f& cameraPose);
-
-	/**
-	 * @brief Polls window close state and user actions in a non-blocking manner.
-	 * @return The detected UserAction, or UserAction::NONE if no action occurred.
-	 */
-	UserAction pollAction();
-
-	/**
-	 * @brief Closes the 3D map window and the video window.
-	 */
-	void close();
+    /**
+     * @brief Closes the window and releases associated HighGUI resources.
+     */
+    void close();
 };
