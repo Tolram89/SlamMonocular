@@ -90,14 +90,14 @@ int main() {
             }
             else if (!previousFrame.image.empty() && frameIndex == 60)
             {
-                std::cout << "j'arrive dans le else if previous frame vaut : " << previousFrameIndex << std::endl;
+                std::cout << "\nj'arrive dans le else if previous frame vaut : " << previousFrameIndex << std::endl;
 
                 DoubleFrameData doubleFrameData(
                     std::make_shared<FrameData>(previousFrame),
                     std::make_shared<FrameData>(frameData));
                 if (tracking.estimatePose(doubleFrameData))
                 {
-                    std::cout << "tracking passe" << std::endl;
+                    std::cout << "estimatePose passe" << std::endl;
                     resultEstimatePose++;
                     if (mapping.update(doubleFrameData))
                     {

@@ -176,6 +176,7 @@ bool Mapping::update(DoubleFrameData& doubleFrameData)
 	cv::Mat descriptors;
 	std::vector<cv::Vec3b> colors;
 	triangulate(doubleFrameData, points, descriptors, colors);
+	std::cout << "taille du vecteur points :" << points.size() << std::endl;
 	if (points.size() < kMinInitialPoints
 		|| !hasEnoughDepthSpread(points, *doubleFrameData.previous))
 		return false;

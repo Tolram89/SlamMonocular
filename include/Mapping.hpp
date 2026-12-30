@@ -9,7 +9,7 @@ private:
 	double kMinDepthSpread = 1.2; // p90/p10 minimal des profondeurs initiales
 	double kMaxReprojectionError = 2.0;
 	cv::Mat descriptors3D;
-	std::size_t kMinInitialPoints = 100;
+	std::size_t kMinInitialPoints = 50;
 
 	std::vector<cv::Point3f> map3D;
 
