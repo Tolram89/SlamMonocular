@@ -1,4 +1,5 @@
 #include "../include/Mapping.hpp"
+#include <algorithm>
 
 Mapping::Mapping()
 {}
@@ -60,6 +61,25 @@ void Mapping::triangulate(const DoubleFrameData& pair,
 	}
 
 
+}
+
+bool Mapping::hasEnoughDepthSpread(const std::vector<cv::Point3f>& points,
+	const FrameData& reference) const
+{
+	if (points.empty())
+		return false;
+
+	const cv::Mat inverse = reference.globalPose.inv();
+	const cv::Matx44d worldToCamera = inverse;
+
+	std::vector<double> depths;
+	for (const auto& point : points)
+		depths.push_back((worldToCamera * cv::Vec4d(point.x, point.y, point.z, 1.0))[2]);
+	std::sort(depths.begin(), depths.end());
+
+	const double p10 = depths[depths.size() / 10];
+	const double p90 = depths[depths.size() * 9 / 10];
+	return p90 >= kMinDepthSpread * p10;
 }
 
 bool Mapping::isAlreadyMapped(const cv::Mat& descriptor) const
@@ -127,7 +147,6 @@ int Mapping::expand(const DoubleFrameData& pair, const std::unordered_set<int>& 
 		}
 	}
 
-	kMinParallaxDeg = 3.0;
 	std::vector<cv::Point3f> points;
 	cv::Mat descriptors;
 	std::vector<cv::Vec3b> colors;
@@ -157,7 +176,8 @@ bool Mapping::update(DoubleFrameData& doubleFrameData)
 	cv::Mat descriptors;
 	std::vector<cv::Vec3b> colors;
 	triangulate(doubleFrameData, points, descriptors, colors);
-	if (points.size() < kMinInitialPoints)
+	if (points.size() < kMinInitialPoints
+		|| !hasEnoughDepthSpread(points, *doubleFrameData.previous))
 		return false;
 	colors3D = std::move(colors);
 	map3D = std::move(points);

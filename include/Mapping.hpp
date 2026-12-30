@@ -6,6 +6,7 @@
 class Mapping {
 private:
 	double kMinParallaxDeg = 3.0;
+	double kMinDepthSpread = 1.2; // p90/p10 minimal des profondeurs initiales
 	double kMaxReprojectionError = 2.0;
 	cv::Mat descriptors3D;
 	std::size_t kMinInitialPoints = 100;
@@ -23,6 +24,9 @@ private:
 	void triangulate(const DoubleFrameData& pair,
 		std::vector<cv::Point3f>& points, cv::Mat& descriptors,
 		std::vector<cv::Vec3b>& colors);
+
+	bool hasEnoughDepthSpread(const std::vector<cv::Point3f>& points,
+		const FrameData& reference) const;
 
 	bool isAlreadyMapped(const cv::Mat& descriptor) const;
 
