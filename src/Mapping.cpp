@@ -1,6 +1,8 @@
 #include "../include/Mapping.hpp"
 #include <algorithm>
 
+#include "fstream"
+
 Mapping::Mapping()
 {}
 
@@ -30,6 +32,13 @@ void Mapping::triangulate(const DoubleFrameData& pair,
 	cv::triangulatePoints(projectionPrevious, projectionCurrent,
 		pointsPrevious, pointsCurrent, points4D);
 
+	std::ofstream fichier("donnees.csv");
+
+	if (!fichier.is_open()) {
+		std::cerr << "Erreur lors de l'ouverture du fichier." << std::endl;
+	}
+	fichier << std::fixed << std::setprecision(6);
+	fichier << "u1;v1;u2;v2;x;y;z\n";
 	for (int c = 0; c < points4D.cols; ++c)
 	{
 		const double w = points4D.at<float>(3, c);
@@ -45,6 +54,12 @@ void Mapping::triangulate(const DoubleFrameData& pair,
 			&& isReprojectionValid(point, projectionPrevious, cv::Point2d(pointsPrevious[c]))
 			&& isReprojectionValid(point, projectionCurrent, cv::Point2d(pointsCurrent[c])))
 		{
+
+
+			fichier << pointsPrevious[c].x << "," << pointsPrevious[c].y << ";"
+				<< pointsCurrent[c].x << "," << pointsCurrent[c].y << ";"
+				<< point.x << "," << point.y << "," << point.z << "\n";
+
 			points.emplace_back(point);
 			descriptors.push_back(current.descriptors.row(pair.matches[c].trainIdx));
 			cv::Vec3b color(255, 255, 255);
@@ -59,6 +74,7 @@ void Mapping::triangulate(const DoubleFrameData& pair,
 			colors.push_back(color);
 		}
 	}
+	fichier.close();
 
 
 }
@@ -107,16 +123,17 @@ cv::Point3d Mapping::cameraCenter(const FrameData& frame)
 		frame.globalPose.at<double>(2, 3) };
 }
 
-bool Mapping::hasEnoughParallax(const cv::Point3d& point,
+double Mapping::computeParallax(const cv::Point3d& point,
 	const cv::Point3d& center1, const cv::Point3d& center2)
 {
 	const cv::Point3d ray1 = point - center1;
 	const cv::Point3d ray2 = point - center2;
 	const double norms = cv::norm(ray1) * cv::norm(ray2);
 	if (norms < 1e-12)
-		return false;
-
-	return ray1.dot(ray2) / norms < std::cos(kMinParallaxDeg * CV_PI / 180.0);
+		return 0.0;
+	double parallaxCosinus = std::clamp(ray1.dot(ray2) / norms, -1.0, 1.0);
+	double parallax = std::acos(parallaxCosinus);
+	return parallax;
 }
 
 bool Mapping::isReprojectionValid(const cv::Point3d& point,

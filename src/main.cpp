@@ -88,7 +88,7 @@ int main() {
                 else
                     frameData.globalPose = lastPose.clone();
             }
-            else if (!previousFrame.image.empty() && frameIndex == 60)
+            else if (!previousFrame.image.empty() && frameIndex == 55)
             {
                 std::cout << "\nj'arrive dans le else if previous frame vaut : " << previousFrameIndex << std::endl;
 

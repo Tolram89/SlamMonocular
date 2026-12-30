@@ -34,7 +34,7 @@ private:
 
 	cv::Point3d cameraCenter(const FrameData& frame);
 
-	bool hasEnoughParallax(const cv::Point3d& point,
+	double computeParallax(const cv::Point3d& point,
 		const cv::Point3d& center1, const cv::Point3d& center2);
 
 	bool isReprojectionValid(const cv::Point3d& point,
