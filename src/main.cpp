@@ -7,73 +7,26 @@
 #include "../include/Preprocessing.hpp"
 #include "../include/InterestPointExtractor.hpp"
 #include "../include/Tracking.hpp"
+#include "../include/Mapping.hpp"
 
 #include <chrono>
+
+#include "fstream"
 
 int main() {
     try
     {
 
         UserInterface userInterface;
-        std::vector<cv::Point3f> pts;
 
-        // 1. Grille au sol (Y = +1.0m, X de -2m à +2m, Z de 1m à 5m)
-        for (float x = -2.0f; x <= 2.0f; x += 0.25f) {
-            for (float z = 1.0f; z <= 5.0f; z += 0.25f) {
-                pts.emplace_back(x, 1.0f, z);
-            }
-        }
-
-        // 2. Mur du fond (Z = 5.0m, Y de -1.5m à +1.0m)
-        for (float x = -2.0f; x <= 2.0f; x += 0.25f) {
-            for (float y = -1.5f; y <= 1.0f; y += 0.25f) {
-                pts.emplace_back(x, y, 5.0f);
-            }
-        }
-
-        // 3. Murs gauche (X = -2.0m) et droit (X = +2.0m)
-        for (float z = 1.0f; z <= 5.0f; z += 0.25f) {
-            for (float y = -1.5f; y <= 1.0f; y += 0.25f) {
-                pts.emplace_back(-2.0f, y, z);
-                pts.emplace_back(2.0f, y, z);
-            }
-        }
-
-        // 4. Une "table" au centre (plateau à Y = +0.3m, Z de 2.5m à 3.5m)
-        for (float x = -0.6f; x <= 0.6f; x += 0.1f) {
-            for (float z = 2.5f; z <= 3.5f; z += 0.1f) {
-                pts.emplace_back(x, 0.3f, z);
-            }
-        }
-        // 4 pieds de la table (de Y = 0.3m jusqu'au sol Y = 1.0m)
-        for (float y = 0.3f; y <= 1.0f; y += 0.1f) {
-            pts.emplace_back(-0.6f, y, 2.5f);
-            pts.emplace_back(0.6f, y, 2.5f);
-            pts.emplace_back(-0.6f, y, 3.5f);
-            pts.emplace_back(0.6f, y, 3.5f);
-        }
-
-        constexpr float yaw = glm::radians(-35.0f);   // rotation autour de Y (OpenCV)
-        constexpr float pitch = glm::radians(-30.0f);  // rotation autour de X (OpenCV)
-
-        // R = Ry(yaw) * Rx(pitch)
-        const float cy = std::cos(yaw), sy = std::sin(yaw);
-        const float cx = std::cos(pitch), sx = std::sin(pitch);
-
-        // 3e colonne de R = direction de l'axe Z local (avant du frustum)
-        cv::Matx44f poseCV(
-            cy, sy * sx, sy * cx, 1.3f,
-            0.0f, cx, -sx, -1.0f,
-            -sy, cy * sx, cy * cx, 1.5f,
-            0.0f, 0.0f, 0.0f, 1.0f
-        );
         cv::Mat frame;
-        VideoStream videoStream(0);
-        Camera camera;
         const std::filesystem::path configDir{ SLAM_CONFIG_DIR };
+        const std::filesystem::path videoPath = configDir / "freiburg1_xyz.mp4";
+        VideoStream videoStream(videoPath.string());
+        Camera camera;
         const std::filesystem::path calibPath = configDir / "calibration.yaml";
-        if(camera.loadIntrinsics(calibPath.string()))
-            std::cout << "calibré";
+        if (camera.loadIntrinsics(calibPath.string()))
+            std::cout << "calibre";
         bool is_opened = true;
 
         Preprocessing pre(camera, videoStream.getFrameSize());
@@ -88,30 +41,93 @@ int main() {
 
         Tracking tracking;
         int resultEstimatePose = 0;
-        int echecEstimatePose = 0;
-        bool isEstimate = false;
+        Mapping mapping;
+
+        cv::Mat lastPose = cv::Mat::eye(4, 4, CV_64F);
+        std::shared_ptr<const FrameData> keyFrame;
+
+        int frameIndex = 0;
+        int previousFrameIndex = 0;
+        constexpr int kMaxInitAttempts = 30;
+        std::ofstream fichier("donnees.csv");
+
+        // Vérifier que le fichier est bien ouvert
+        if (!fichier.is_open()) {
+            std::cerr << "Erreur : impossible d'ouvrir le fichier" << std::endl;
+        }
+        fichier << "frame;tracking?;inliers;x;y;z;addedPoints;mapSize;removed\n";
+
         while (is_opened)
         {
             int matches = 0;
             videoStream.read(frame);
-            FrameData frameData(1, frame, std::make_shared<Camera>(camera));
-            
+            if (frame.empty())
+                break;
+            ++frameIndex;
+            FrameData frameData(frameIndex, frame, std::make_shared<Camera>(camera));
+
             pre.undistort(frameData);
             interest.extract(frameData);
-            if (!previousFrame.image.empty())
+            if (mapping.isInitialized())
             {
-                DoubleFrameData doubleFrameData(
-                    std::make_shared<FrameData>(previousFrame), 
-                    std::make_shared<FrameData>(frameData));
-                isEstimate = tracking.estimatePose(doubleFrameData);
-                if (isEstimate)
+                frameData.globalPose = lastPose.clone();
+
+                if (tracking.estimatePoseFromMap(frameData, mapping.getMap(), mapping.getDescriptors()))
                 {
+                    
+                    
+                    
+                    lastPose = frameData.globalPose.clone();
                     resultEstimatePose++;
-                    echecEstimatePose = 0;
+                    matches = tracking.getTrackedCount();
+
+                    int added = 0;
+                    int removed = mapping.cull(frameData, tracking.getTrackedMapIndices());
+                    if (matches < 200)
+                    {
+                        auto current = std::make_shared<FrameData>(frameData);
+                        DoubleFrameData keyPair(keyFrame, current);
+                        tracking.matchFeatures(keyPair);
+                        added=mapping.expand(keyPair, tracking.getTrackedKeypointIndices());
+
+                        std::cout << "\nsuivis: " << matches << " | avec ref: " << keyPair.matches.size()
+                            << " | ajoutes: " << added << " | carte: " << mapping.getMap().size() << "\r";
+
+                        if (keyPair.matches.size() < 150 && (added >= 10 || keyPair.matches.size() < 60))
+                        {
+                            keyFrame = current;
+                        }
+                    }
+                    fichier << frameIndex << ";oui;" << matches << ";" << frameData.globalPose.at<double>(0, 3)
+                        << ";" << frameData.globalPose.at<double>(1, 3)
+                        << ";" << frameData.globalPose.at<double>(2, 3) <<";"
+                        << added<<";"<< mapping.getMap().size() << ";"<< removed << "\n";
+
                 }
                 else
-                    echecEstimatePose++;
+                {
+                    frameData.globalPose = lastPose.clone();
+                    fichier << frameIndex << ";non;0;-;-;-;0;"<< mapping.getMap().size() <<  ";0" <<"\n";
+                }
+            }
+            else if (!previousFrame.image.empty())
+            {
+                DoubleFrameData doubleFrameData(
+                    std::make_shared<FrameData>(previousFrame),
+                    std::make_shared<FrameData>(frameData));
+                if (tracking.estimatePose(doubleFrameData))
+                {
+                    resultEstimatePose++;
+                    if (mapping.initialized(doubleFrameData))
+                    {
+                        keyFrame = doubleFrameData.current;
+                        std::cout << "\ninitialisation :\n " << doubleFrameData.relativePose
+                            << "\nprevious :" << previousFrameIndex
+                            << "\ncurrent :" << frameIndex << "\n\n\n" << std::endl;
+                    }
+                }
                 frameData.globalPose = doubleFrameData.current->globalPose;
+                lastPose = frameData.globalPose.clone();
 
                 for (const auto& match : doubleFrameData.matches)
                 {
@@ -122,14 +138,21 @@ int main() {
                 }
                 matches = doubleFrameData.matches.size();
 
+
             }
-            userInterface.showMap(pts, frameData.globalPose);
+
+            userInterface.showMap(mapping.getMap(), mapping.getColors(), frameData.globalPose);
             userInterface.showFrame(frameData);
-            if (isEstimate || previousFrame.image.empty() || echecEstimatePose > 30)
+
+            // Sans carte, on change d'image de départ si elle n'a rien donné après un moment
+            if (!mapping.isInitialized()
+                && (previousFrame.image.empty() || frameIndex - previousFrameIndex > kMaxInitAttempts))
             {
                 previousFrame = frameData;
-                echecEstimatePose = 0;
+                previousFrame.globalPose = cv::Mat::eye(4, 4, CV_64F); // origine du monde
+                previousFrameIndex = frameIndex;
             }
+
             ++frameCount;
             const auto now = clock::now();
             const double elapsedSec = std::chrono::duration<double>(now - lastFpsTime).count();
@@ -138,7 +161,7 @@ int main() {
                 frameCount = 0;
                 lastFpsTime = now;
                 std::cout << "\r\033[A\033[A\033[Akeypoints: " << frameData.keypoints.size() << "    \n"
-                    << "\rmatches: "<< matches << "     \n"
+                    << "\rmatches: " << matches << "     \n"
                     << "\rresult estimate Pose: " << resultEstimatePose << "     \n"
                     << "\rFPS: " << fps << "    " << std::flush;
                 resultEstimatePose = 0;
@@ -156,11 +179,11 @@ int main() {
 
                 auto last_run = clock::now() - 1s;
 
-                while (calibration.getFrameCount()<20)
+                while (calibration.getFrameCount() < 20)
                 {
                     videoStream.read(frame);
                     FrameData frameData(1, frame, std::make_shared<Camera>(camera));
-                    userInterface.showMap(pts, poseCV);
+                    userInterface.showMap(mapping.getMap(), mapping.getColors(), frameData.globalPose);
                     const auto now = clock::now();
                     if (now - last_run >= 1s) {
                         calibration.addFrame(frameData);;
@@ -183,11 +206,37 @@ int main() {
 
             }
         }
-        userInterface.close();
+        fichier.close();
+        std::ofstream fichier2("other.csv");
+
+        // Vérifier que le fichier est bien ouvert
+        if (!fichier2.is_open()) {
+            std::cerr << "Erreur : impossible d'ouvrir le fichier" << std::endl;
+        }
+        fichier2 << "x;y;z;r;g;b\n";
+        for (int i = 0; i< mapping.getMap().size(); ++i)
+        {
+            auto point = mapping.getMap().at(i);
+            auto color = mapping.getColors().at(i);
+            fichier2 << point.x << ";" << point.y << ";" << point.z << ";"
+                << int(color[0]) << ";" << int(color[1]) << ";" << int(color[2]) << "\n";
+        }
+        fichier2.close();
+        while (true)
+        {
+            userInterface.showMap(mapping.getMap(), mapping.getColors(), lastPose);
+            UserAction action = userInterface.pollAction();
+            if (action == UserAction::QUIT)
+            {
+                userInterface.close();
+                break;
+            }
+        }
     }
     catch (const std::exception& e)
     {
         std::cerr << e.what() << std::endl;
+
     }
 
     return 0;

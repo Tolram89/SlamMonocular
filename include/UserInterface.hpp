@@ -39,7 +39,7 @@ public:
 	 * @param map3D 3D map points in the scene coordinate frame.
 	 * @param cameraPose 4x4 camera pose matrix in the OpenCV coordinate frame.
 	 */
-	void showMap(const std::vector<cv::Point3f>& map3D, const cv::Matx44f& cameraPose);
+	void showMap(const std::vector<cv::Point3f>& map3D, const std::vector<cv::Vec3b>& colors, const cv::Matx44f& cameraPose);
 
 	/**
 	 * @brief Polls window close state and user actions in a non-blocking manner.
